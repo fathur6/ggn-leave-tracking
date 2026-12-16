@@ -1,0 +1,372 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createScenario, makeParsed } = require('../helpers/scenario');
+
+test('Unauthenticated access is denied (no anonymous fallback)', () => {
+  const env = createScenario();
+  env.as('');
+  const res = env.call('getBootstrapData');
+  assert.equal(res.success, false);
+  assert.equal(res.errorCode, 'AUTH_NO_SESSION');
+  const page = env.call('resolvePageAccess_');
+  assert.equal(page.ok, false);
+  assert.equal(page.reason, 'no_session');
+});
+
+test('Unauthorised institutional user and external account are denied', () => {
+  const env = createScenario();
+  env.as('someone@unisza.edu.my');
+  const r1 = env.call('getDashboardSummary', {});
+  assert.equal(r1.success, false);
+  assert.equal(r1.errorCode, 'AUTH_UNAUTHORIZED');
+  assert.equal(env.call('resolvePageAccess_').ok, false);
+
+  env.as('external@gmail.com');
+  const r2 = env.call('getDashboardSummary', {});
+  assert.equal(r2.success, false);
+  assert.equal(r2.errorCode, 'AUTH_WRONG_DOMAIN');
+  const page = env.call('resolvePageAccess_');
+  assert.equal(page.ok, false);
+  assert.equal(page.reason, 'wrong_domain');
+});
+
+test('Disabled account is denied', () => {
+  const env = createScenario();
+  env.as('inactive@unisza.edu.my');
+  const r = env.call('getBootstrapData');
+  assert.equal(r.success, false);
+  assert.equal(r.errorCode, 'AUTH_UNAUTHORIZED');
+  const page = env.call('resolvePageAccess_');
+  assert.equal(page.ok, false);
+});
+
+test('Missing active-user identity is denied even though execution account exists', () => {
+  const env = createScenario();
+  env.setActiveEmail('');
+  env.setEffectiveEmail('owner@unisza.edu.my');
+  const r = env.call('getWhiteboardData', {});
+  assert.equal(r.success, false);
+  assert.equal(r.errorCode, 'AUTH_NO_SESSION');
+});
+
+test('Staff cannot perform administrative actions or invoke privileged server functions directly', () => {
+  const env = createScenario();
+  env.as('staff@unisza.edu.my');
+  const attempts = [
+    ['createStaff', { fullName: 'X Y', displayName: 'X' }],
+    ['updateSettings', { settings: { default_language: 'en' } }],
+    ['cancelLeaveRecord', { leaveId: 'LV-x', expectedVersion: 1, scope: 'ENTIRE' }],
+    ['restoreCancelledLeave', { leaveId: 'LV-x', reason: 'test', confirm: true }],
+    ['installSyncTrigger', { intervalMinutes: 5 }],
+    ['listReviewItems', { status: 'OPEN' }],
+    ['generateReport', { reportType: 'monthly_staff_movement_summary' }],
+    ['getSyncStatus', {}],
+    ['getSettings', {}],
+    ['listAuditLog', {}],
+    ['listCancelledRecords', {}],
+    ['saveUserRole', { email: 'new@unisza.edu.my', role: 'SUPER_ADMIN' }],
+    ['runMigrations', {}]
+  ];
+  attempts.forEach(([fn, arg]) => {
+    const res = env.call(fn, arg);
+    assert.equal(res.success, false, fn + ' should be forbidden');
+    assert.equal(res.errorCode, 'FORBIDDEN', fn + ' should return FORBIDDEN');
+  });
+});
+
+test('Management can view dashboard but cannot manage settings, staff, sync or audit', () => {
+  const env = createScenario();
+  env.as('manager@unisza.edu.my');
+  assert.equal(env.call('getDashboardSummary', {}).success, true);
+  assert.equal(env.call('generateReport', { reportType: 'unit_coverage' }).success, true);
+  assert.equal(env.call('createStaff', { fullName: 'X', displayName: 'X' }).errorCode, 'FORBIDDEN');
+  assert.equal(env.call('getSettings', {}).errorCode, 'FORBIDDEN');
+  assert.equal(env.call('installSyncTrigger', { intervalMinutes: 5 }).errorCode, 'FORBIDDEN');
+  assert.equal(env.call('listAuditLog', {}).errorCode, 'FORBIDDEN');
+  assert.equal(env.call('listReviewItems', {}).errorCode, 'FORBIDDEN');
+});
+
+test('Secretariat cannot manage users/settings/migrations', () => {
+  const env = createScenario();
+  env.as('secretariat@unisza.edu.my');
+  assert.equal(env.call('listReviewItems', {}).success, true);
+  assert.equal(env.call('getSyncStatus').success, true);
+  assert.equal(env.call('getSettings', {}).errorCode, 'FORBIDDEN');
+  assert.equal(env.call('saveUserRole', { email: 'x@unisza.edu.my', role: 'STAFF' }).errorCode, 'FORBIDDEN');
+  assert.equal(env.call('updateSettings', { settings: { default_language: 'my' } }).errorCode, 'FORBIDDEN');
+  assert.equal(env.call('runMigrations', {}).errorCode, 'FORBIDDEN');
+});
+
+test('Bootstrap navigation is filtered by role', () => {
+  const env = createScenario();
+  env.as('staff@unisza.edu.my');
+  const staffBoot = env.call('getBootstrapData');
+  assert.equal(staffBoot.success, true);
+  const staffKeys = staffBoot.data.nav.map(n => n.key).sort();
+  assert.ok(staffKeys.includes('whiteboard'));
+  assert.ok(staffKeys.includes('calendar'));
+  assert.ok(!staffKeys.includes('settings'));
+  assert.ok(!staffKeys.includes('sync'));
+  assert.ok(!staffKeys.includes('staff'));
+  assert.ok(!staffKeys.includes('reports'));
+
+  env.as('display@unisza.edu.my');
+  const displayBoot = env.call('getBootstrapData');
+  const displayKeys = displayBoot.data.nav.map(n => n.key);
+  assert.deepEqual(Array.from(displayKeys), ['whiteboard']);
+  assert.equal(env.call('getDashboardSummary', {}).errorCode, 'FORBIDDEN');
+
+  env.as('secretariat@unisza.edu.my');
+  const secBoot = env.call('getBootstrapData');
+  const secKeys = secBoot.data.nav.map(n => n.key);
+  assert.ok(secKeys.includes('review'));
+  assert.ok(secKeys.includes('sync'));
+  assert.ok(!secKeys.includes('settings'));
+});
+
+test('Medical/sensitive leave is privacy-filtered on whiteboard, calendar and timeline for general roles', () => {
+  const env = createScenario();
+  const today = env.call('localTodayIso_');
+  env.as('secretariat@unisza.edu.my');
+  const created = env.call('createLeaveRecord', {
+    staffId: env.staff.staff4.staffId, leaveTypeCode: 'ML', startDate: today, endDate: today,
+    approvalStatus: 'APPROVED', sourceType: 'MANUAL', verificationStatus: 'MANUALLY_VERIFIED',
+    restrictedNote: 'SENSITIVE-MEDICAL-NOTE-XYZ', externalReference: 'MC-REF-999'
+  });
+  assert.equal(created.success, true, created.message);
+
+  // Staff general view must be masked
+  env.as('staff@unisza.edu.my');
+  const staffWb = env.call('getWhiteboardData', {});
+  assert.equal(staffWb.success, true);
+  const staffJson = JSON.stringify(staffWb.data);
+  assert.ok(!staffJson.includes('SENSITIVE-MEDICAL-NOTE-XYZ'));
+  assert.ok(!staffJson.includes('MC-REF-999'));
+  assert.ok(!staffJson.includes('Medical Leave'));
+  assert.ok(!staffJson.includes('"ML"'));
+  const row = staffWb.data.rows.find(r => r.staffId === env.staff.staff4.staffId);
+  assert.equal(row.cells.medical.length, 1);
+  assert.equal(row.cells.medical[0].masked, true);
+  assert.equal(row.cells.medical[0].leaveTypeCode, 'UNAVAILABLE');
+  assert.equal(row.cells.medical[0].labelEn, 'Unavailable');
+  assert.equal(row.cells.medical[0].labelMy, 'Tidak Tersedia');
+
+  // Management is also privacy-filtered for sensitive categories
+  env.as('manager@unisza.edu.my');
+  const mgrWb = env.call('getWhiteboardData', {});
+  const mgrJson = JSON.stringify(mgrWb.data);
+  assert.ok(!mgrJson.includes('SENSITIVE-MEDICAL-NOTE-XYZ'));
+  assert.ok(!mgrJson.includes('Medical Leave'));
+
+  // Calendar and timeline for staff are masked too
+  env.as('staff@unisza.edu.my');
+  const cal = env.call('getCalendarEvents', { anchorDate: today });
+  const calJson = JSON.stringify(cal.data);
+  assert.ok(!calJson.includes('Medical Leave'));
+  assert.ok(!calJson.includes('SENSITIVE-MEDICAL-NOTE-XYZ'));
+  const ev = cal.data.events.find(e => e.leaveId === created.data.leaveId);
+  assert.equal(ev.masked, true);
+  assert.equal(ev.labelEn, 'Unavailable');
+  const tl = env.call('getTimelineData', { anchorDate: today });
+  assert.ok(!JSON.stringify(tl.data).includes('Medical Leave'));
+  const seg = tl.data.rows.find(r => r.staffId === env.staff.staff4.staffId).segments.find(s => s.leaveId === created.data.leaveId);
+  assert.equal(seg.masked, true);
+  assert.equal(seg.leaveTypeCode, 'UNAVAILABLE');
+
+  // Secretariat (authorised) sees the category and restricted note only in record details
+  env.as('secretariat@unisza.edu.my');
+  const secWb = env.call('getWhiteboardData', {});
+  const secRow = secWb.data.rows.find(r => r.staffId === env.staff.staff4.staffId);
+  assert.equal(secRow.cells.medical[0].masked, false);
+  assert.equal(secRow.cells.medical[0].leaveTypeCode, 'ML');
+  const details = env.call('getLeaveRecordDetails', created.data.leaveId);
+  assert.equal(details.success, true);
+  assert.equal(details.data.record.restrictedNote, 'SENSITIVE-MEDICAL-NOTE-XYZ');
+
+  // Office display mode must mask sensitive categories even when opened by secretariat
+  const displayWb = env.call('getWhiteboardData', { displayMode: true });
+  const displayJson = JSON.stringify(displayWb.data);
+  assert.ok(!displayJson.includes('Medical Leave'));
+  assert.ok(!displayJson.includes('SENSITIVE-MEDICAL-NOTE-XYZ'));
+  const dRow = displayWb.data.rows.find(r => r.staffId === env.staff.staff4.staffId);
+  assert.equal(dRow.cells.medical[0].masked, true);
+});
+
+test('Staff cannot open another staff member\'s full record details; staff can view own records list only', () => {
+  const env = createScenario();
+  const today = env.call('localTodayIso_');
+  env.as('secretariat@unisza.edu.my');
+  const forOther = env.call('createLeaveRecord', {
+    staffId: env.staff.staff4.staffId, leaveTypeCode: 'AL', startDate: today, endDate: today,
+    approvalStatus: 'APPROVED', sourceType: 'MANUAL', verificationStatus: 'MANUALLY_VERIFIED'
+  });
+  const forSelf = env.call('createLeaveRecord', {
+    staffId: env.staff.staff2.staffId, leaveTypeCode: 'AL', startDate: today, endDate: today,
+    approvalStatus: 'APPROVED', sourceType: 'MANUAL', verificationStatus: 'MANUALLY_VERIFIED'
+  });
+  env.as('staff@unisza.edu.my');
+  const denied = env.call('getLeaveRecordDetails', forOther.data.leaveId);
+  assert.equal(denied.success, false);
+  assert.equal(denied.errorCode, 'FORBIDDEN');
+  const own = env.call('getLeaveRecordDetails', forSelf.data.leaveId);
+  assert.equal(own.success, true);
+  const list = env.call('listLeaveRecords', { includeCancelled: true });
+  assert.equal(list.success, true);
+  assert.equal(list.data.items.length, 1);
+  assert.equal(list.data.items[0].staffId, env.staff.staff2.staffId);
+});
+
+test('Spreadsheet formula injection is neutralised when writing text cells', () => {
+  const env = createScenario();
+  const res = env.call('createStaff', {
+    fullName: '=HYPERLINK("http://example.invalid","click")',
+    displayName: '@SUM(A1:A2)',
+    designation: '+cmd|calc',
+    unitId: env.units[1].unit_id
+  });
+  assert.equal(res.success, true, res.message);
+  const sheet = env.defaultSheet.getSheetByName('Staff');
+  const values = sheet.getRange(sheet.getLastRow(), 1, 1, sheet.getLastColumn()).getValues()[0];
+  const rowText = values.join('|');
+  assert.ok(rowText.includes("'=HYPERLINK"));
+  assert.ok(rowText.includes("'@SUM"));
+  assert.ok(rowText.includes("'+cmd"));
+});
+
+test('Malicious HTML email content is sanitised and never stored as executable HTML', () => {
+  const env = createScenario();
+  const ss = env.call('openDb_');
+  const malicious = {
+    id: 'msg-xss', threadId: 'th-xss', internalDate: String(new Date('2026-12-01T01:00:00.000Z').getTime()),
+    payload: {
+      mimeType: 'text/html',
+      headers: [
+        { name: 'From', value: '<img src=x onerror=alert(1)> <ecuti-notify@example.unisza.edu.my>' },
+        { name: 'Subject', value: 'PERMOHONAN CUTI STAFF EXAMPLE' },
+        { name: 'Date', value: 'Mon, 01 Dec 2026 01:00:00 GMT' }
+      ],
+      body: { data: env.Utilities.base64WebSafeEncode(Buffer.from('<html><body><script>alert("xss")</script><p>Terdapat permohonan cuti dari: STAFF EXAMPLE pada 17-12-2026.</p><p>Untuk makluman pihak tuan/puan sahaja.</p></body></html>')) }
+    }
+  };
+  const msg = env.call('normaliseGmailMessage_', malicious);
+  const res = env.call('processNormalisedGmailMessage_', ss, msg, { actorEmail: env.adminEmail, mailboxId: 'owner@unisza.edu.my' });
+  assert.equal(res.outcome, 'CREATED');
+  const ev = env.call('readTableObjects_', ss, 'Leave_Events')[0];
+  assert.ok(!String(ev.extracted_name || '').includes('<script'));
+  assert.ok(!JSON.stringify(ev).includes('<script>'));
+  const processed = env.call('readTableObjects_', ss, 'Processed_Emails')[0];
+  assert.ok(!JSON.stringify(processed).includes('<script>'));
+});
+
+test('Cross-user cache safety: cached reference data never leaks staff/movement records across roles', () => {
+  const env = createScenario();
+  const today = env.call('localTodayIso_');
+  env.as('secretariat@unisza.edu.my');
+  env.call('createLeaveRecord', {
+    staffId: env.staff.staff4.staffId, leaveTypeCode: 'ML', startDate: today, endDate: today,
+    approvalStatus: 'APPROVED', sourceType: 'MANUAL', verificationStatus: 'MANUALLY_VERIFIED', restrictedNote: 'CACHE-SECRET-NOTE'
+  });
+  // Secretariat loads full whiteboard (and settings/reference caches)
+  const sec = env.call('getWhiteboardData', {});
+  assert.ok(JSON.stringify(sec.data).includes('"ML"') || JSON.stringify(sec.data).includes('Medical Leave'));
+  // Staff loads whiteboard afterwards — must not receive cached sensitive data
+  env.as('staff@unisza.edu.my');
+  const staff = env.call('getWhiteboardData', {});
+  assert.ok(!JSON.stringify(staff.data).includes('CACHE-SECRET-NOTE'));
+  assert.ok(!JSON.stringify(staff.data).includes('Medical Leave'));
+  assert.ok(!JSON.stringify(staff.data).includes('"ML"'));
+});
+
+test('Report and ICS exports respect role permissions and privacy', () => {
+  const env = createScenario();
+  const today = env.call('localTodayIso_');
+  env.as('secretariat@unisza.edu.my');
+  const created = env.call('createLeaveRecord', {
+    staffId: env.staff.staff4.staffId, leaveTypeCode: 'ML', startDate: today, endDate: today,
+    approvalStatus: 'APPROVED', sourceType: 'MANUAL', verificationStatus: 'MANUALLY_VERIFIED', restrictedNote: 'SECRET-REPORT-NOTE'
+  });
+  assert.equal(created.success, true);
+
+  // Staff cannot generate reports
+  env.as('staff@unisza.edu.my');
+  const forbidden = env.call('generateReport', { reportType: 'monthly_staff_movement_summary' });
+  assert.equal(forbidden.success, false);
+  assert.equal(forbidden.errorCode, 'FORBIDDEN');
+
+  // Management report masks sensitive category and note
+  env.as('manager@unisza.edu.my');
+  const mgrReport = env.call('generateReport', { reportType: 'monthly_staff_movement_summary', month: today.slice(0, 7) });
+  assert.equal(mgrReport.success, true);
+  const mgrText = JSON.stringify(mgrReport.data);
+  assert.ok(!mgrText.includes('Medical Leave'));
+  assert.ok(!mgrText.includes('SECRET-REPORT-NOTE'));
+
+  // Staff ICS export masks sensitive event summary
+  env.as('staff@unisza.edu.my');
+  const ics = env.call('exportCalendarICS', { anchorDate: today });
+  assert.equal(ics.success, true);
+  assert.ok(ics.data.content.includes('BEGIN:VEVENT'));
+  assert.ok(!ics.data.content.includes('Medical Leave'));
+  assert.ok(!ics.data.content.includes('SECRET-REPORT-NOTE'));
+  assert.ok(ics.data.content.includes('Unavailable'));
+
+  // Secretariat sees full category in report
+  env.as('secretariat@unisza.edu.my');
+  const secReport = env.call('generateReport', { reportType: 'monthly_staff_movement_summary', month: today.slice(0, 7) });
+  assert.ok(JSON.stringify(secReport.data).includes('Medical Leave'));
+  assert.ok(!JSON.stringify(secReport.data).includes('SECRET-REPORT-NOTE'));
+});
+
+test('Integration summary requires authentication, exposes no medical details and no anonymous endpoint exists', () => {
+  const env = createScenario();
+  assert.equal(typeof env.context.doPost, 'undefined');
+  env.as('');
+  assert.equal(env.call('getIntegrationSummary').success, false);
+  env.as('staff@unisza.edu.my');
+  assert.equal(env.call('getIntegrationSummary').errorCode, 'FORBIDDEN');
+  env.as('display@unisza.edu.my');
+  assert.equal(env.call('getIntegrationSummary').errorCode, 'FORBIDDEN');
+  env.as('manager@unisza.edu.my');
+  const res = env.call('getIntegrationSummary');
+  assert.equal(res.success, true, res.message);
+  const keys = Object.keys(res.data);
+  ['schemaVersion', 'date', 'totalActiveStaff', 'noRecordedAbsence', 'confirmedAbsentStaff', 'pendingApplicationStaff',
+    'courseAttendanceStaff', 'officialDutyStaff', 'recordedAvailabilityPct', 'lastSuccessfulSync', 'dataFreshness', 'moduleUrl'].forEach(k => {
+    assert.ok(keys.includes(k), 'missing integration field ' + k);
+  });
+  const text = JSON.stringify(res.data).toLowerCase();
+  assert.ok(!text.includes('medical'));
+  assert.ok(!text.includes('restricted'));
+  assert.ok(!text.includes('diagnosis'));
+});
+
+test('Review resolution requires reason and records manual verification without routine confirmation', () => {
+  const env = createScenario();
+  const ss = env.call('openDb_');
+  const fixture = {
+    id: 'rev-msg-1', threadId: 'th-rev', internalDate: String(new Date('2026-12-01T01:00:00.000Z').getTime()),
+    payload: {
+      mimeType: 'text/plain',
+      headers: [{ name: 'From', value: 'ecuti-notify@example.unisza.edu.my' }, { name: 'Subject', value: 'PERMOHONAN CUTI GHOST PERSON' }],
+      body: { data: env.Utilities.base64WebSafeEncode(Buffer.from('Terdapat permohonan cuti dari: GHOST PERSON pada 17-12-2026.\n\nUntuk makluman pihak tuan/puan sahaja.')) }
+    }
+  };
+  const msg = env.call('normaliseGmailMessage_', fixture);
+  const res = env.call('processNormalisedGmailMessage_', ss, msg, { actorEmail: env.adminEmail, mailboxId: 'owner@unisza.edu.my' });
+  assert.equal(res.outcome, 'REVIEW');
+  const review = env.call('readTableObjects_', ss, 'Review_Queue')[0];
+  assert.equal(review.review_reason, 'STAFF_NOT_FOUND');
+  env.as('secretariat@unisza.edu.my');
+  const noReason = env.call('resolveReviewItem', { reviewId: review.review_id, action: 'CONFIRM_STAFF', staffId: env.staff.staff2.staffId });
+  assert.equal(noReason.success, false);
+  const resolved = env.call('resolveReviewItem', { reviewId: review.review_id, action: 'CONFIRM_STAFF', staffId: env.staff.staff2.staffId, createAlias: true, reason: 'Confirmed identity from whiteboard' });
+  assert.equal(resolved.success, true, resolved.message);
+  const leave = env.call('readTableObjects_', ss, 'Leave_Records')[0];
+  assert.equal(leave.staff_id, env.staff.staff2.staffId);
+  assert.equal(leave.verification_status, 'MANUALLY_VERIFIED');
+  assert.equal(leave.manual_override, 'true');
+  const aliases = env.call('readTableObjects_', ss, 'Staff_Aliases').filter(a => a.staff_id === env.staff.staff2.staffId && a.normalised_alias === 'GHOST PERSON');
+  assert.equal(aliases.length, 1);
+  assert.equal(aliases[0].verified, 'true');
+});
