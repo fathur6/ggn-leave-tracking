@@ -84,3 +84,16 @@ Exact unblock steps for Aman/owner:
 3. Configure Gmail forwarding/filter in the secretariat mailbox and create destination label `GGN/Leave` + filter in owner mailbox; set `GMAIL_LABEL=GGN/Leave` if label filtering is used.
 4. Run Email Synchronisation → Preview, then install trigger (5 minutes) and run first sync.
 5. Seed staff/units/holidays/roles and run whiteboard migration wizard with confirmed reference years.
+
+## 8. Continuation update — 2026-12-16 (Editor access granted)
+
+After `fathurrahman@unisza.edu.my` was granted Editor access to the Apps Script project and access to the database spreadsheet:
+- ✅ OAuth scopes authorised in the Apps Script editor for the editor account; execution environment verified working.
+- ✅ Read-only spreadsheet audit executed via `auditSpreadsheetStructure()`: spreadsheet title confirmed, only pre-existing `Log` sheet present and empty; no destructive conflicts (all 15 tables created).
+- ✅ `initializeDatabase()` executed: migrations version 1 and 2 succeeded; 15 tables + seed Units (4), Leave_Types (9), Settings (defaults), Users_Roles initial administrators (configured admin accounts) and Audit_Log/Schema_Migrations entries created; pre-existing `Log` sheet preserved.
+- ✅ Initial PPS physical whiteboard migration executed via preview → commit with confirmed reference period December 2026 / January 2027: 18 staff rows imported, 26 contiguous leave range records created (source `PHYSICAL_WHITEBOARD_MIGRATION`, verification `UNVERIFIED`, approval `UNKNOWN`, tracking `ACTIVE`), 0 duplicates/errors. No unit/designation/email inferred; unit assignment remains for secretariat verification.
+- ✅ Secretariat role added for the authorised PPS leave secretariat account; verified role-based access in the deployed UI as Super Admin.
+- ✅ Frontend routing updated to use Apps Script `google.script.history` + query-param initial state (`?view=...`) so direct view links and refresh work.
+- ✅ Versioned deployment executed under the editor account (version 8); live UI verified: Overview dashboard (18 active staff, unique-staff KPIs), Digital Whiteboard (all 18 staff, merged date ranges, pending highlighting, record details drawer), Staff Timeline (dynamic today marker, weekend shading, pending bars), Staff Directory (18 active staff).
+- ⚠️ Gmail forwarding/filter setup, live `previewSync` test notification, trigger installation and production verification under the configured owner mailbox remain pending because the owner mailbox account (`pps_tdakademik`) still requires interactive sign-in and Gmail authorisation; the working deployment currently executes under the editor account, whose Gmail mailbox is not the configured owner mailbox (`MAILBOX_MISMATCH` guard prevents reading the wrong mailbox). Configure forwarding + owner authorisation before enabling scheduled ingestion.
+- ⚠️ Verified public-holiday list not seeded yet; requires an authoritative PPS/UniSZA holiday list (no unverified dates hardcoded).

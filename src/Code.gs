@@ -12,8 +12,13 @@ function doGet(event) {
   const requested = clean_(event && event.parameter && event.parameter.view).toLowerCase();
   const allowedKeys = NAV_ITEMS_.map(function (i) { return i.key; });
   const initialView = allowedKeys.indexOf(requested) === -1 ? '' : requested;
+  const initialParams = {};
+  Object.keys(event && event.parameter ? event.parameter : {}).forEach(function (key) {
+    if (key !== 'view' && event.parameter[key] !== '') initialParams[key] = event.parameter[key];
+  });
   const template = HtmlService.createTemplateFromFile('Index');
   template.initialView = initialView;
+  template.initialParams = JSON.stringify(initialParams);
   template.initialEmail = access.email || '';
   return template.evaluate()
     .setTitle('GGN Leave Tracking · PPS UniSZA')

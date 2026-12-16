@@ -2282,13 +2282,23 @@
   /* ====================================================================== *
    * App shell
    * ====================================================================== */
+  function metaRoute() {
+    const viewMeta = document.querySelector('meta[name="app-initial-view"]');
+    const paramsMeta = document.querySelector('meta[name="app-initial-params"]');
+    let params = {};
+    try { params = JSON.parse((paramsMeta && paramsMeta.getAttribute('content')) || '{}'); } catch (e) { params = {}; }
+    return { view: (viewMeta && viewMeta.getAttribute('content')) || '', params: params || {} };
+  }
   function parseHash() {
     const raw = (window.location.hash || '').replace(/^#\/?/, '');
-    const parts = raw.split('?');
-    const view = parts[0] || '';
-    const params = {};
-    try { new URLSearchParams(parts[1] || '').forEach(function (v, k) { params[k] = v; }); } catch (e) { /* ignore */ }
-    return { view: view, params: params };
+    if (raw) {
+      const parts = raw.split('?');
+      const view = parts[0] || '';
+      const params = {};
+      try { new URLSearchParams(parts[1] || '').forEach(function (v, k) { params[k] = v; }); } catch (e) { /* ignore */ }
+      if (view) return { view: view, params: params };
+    }
+    return metaRoute();
   }
   function buildHash(view, params) {
     let qs = '';
@@ -2298,6 +2308,16 @@
       qs = usp.toString();
     } catch (e) { qs = ''; }
     return '#/' + view + (qs ? '?' + qs : '');
+  }
+  function buildQueryFragment(view, params) {
+    let qs = '';
+    try {
+      const usp = new URLSearchParams();
+      if (view) usp.set('view', view);
+      Object.keys(params || {}).forEach(function (k) { if (k !== 'view' && params[k] !== '' && params[k] !== undefined && params[k] !== null) usp.set(k, params[k]); });
+      qs = usp.toString();
+    } catch (e) { qs = ''; }
+    return '?' + qs;
   }
 
   function App() {
@@ -2329,7 +2349,19 @@
     useEffect(function () {
       function onHash() { setRoute(parseHash()); }
       window.addEventListener('hashchange', onHash);
-      return function () { window.removeEventListener('hashchange', onHash); };
+      let historyPop = null;
+      try {
+        if (window.google && google.script && google.script.history) {
+          historyPop = google.script.history.onPopState(function (e) {
+            if (e && e.state && e.state.view) setRoute({ view: e.state.view, params: e.state.params || {} });
+            else setRoute(parseHash());
+          });
+        }
+      } catch (e) { historyPop = null; }
+      return function () {
+        window.removeEventListener('hashchange', onHash);
+        if (historyPop && typeof historyPop.remove === 'function') { try { historyPop.remove(); } catch (e) {} }
+      };
     }, []);
     useEffect(function () { if (lang) { G.safeStorageSet('ggn_lt_lang', lang); document.documentElement.lang = lang === 'my' ? 'ms' : 'en'; } }, [lang]);
     useEffect(function () {
@@ -2339,9 +2371,7 @@
         const meta = document.querySelector('meta[name="app-initial-view"]');
         const initialView = meta ? meta.getAttribute('content') : '';
         const fallback = (initialView && allowed.indexOf(initialView) !== -1) ? initialView : (allowed[0] || 'overview');
-        const h = buildHash(fallback, {});
-        window.history.replaceState(null, '', h);
-        setRoute({ view: fallback, params: {} });
+        navigate(fallback, {}, true);
       }
     }, [boot, route.view]);
     useEffect(function () {
@@ -2375,6 +2405,17 @@
     }
     function navigate(view, params, replace) {
       const p = {}; Object.keys(params || {}).forEach(function (k) { if (params[k] !== '' && params[k] !== undefined && params[k] !== null) p[k] = params[k]; });
+      try {
+        if (window.google && google.script && google.script.history) {
+          const state = { view: view, params: p };
+          const url = buildQueryFragment(view, p);
+          if (replace && typeof google.script.history.replaceState === 'function') google.script.history.replaceState(state, '', url);
+          else if (typeof google.script.history.pushState === 'function') google.script.history.pushState(state, '', url);
+          else google.script.history.replaceState(state, '', url);
+          setRoute({ view: view, params: p });
+          return;
+        }
+      } catch (e) { /* fall through to hash navigation */ }
       const h = buildHash(view, p);
       if (replace) { window.history.replaceState(null, '', h); setRoute({ view: view, params: p }); }
       else { window.location.hash = h; }
