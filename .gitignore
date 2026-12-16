@@ -1,0 +1,27 @@
+# Local clasp / OAuth configuration (never commit)
+.clasp.json
+.clasprc.json
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+npm-debug.log*
+coverage/
+.nyc_output/
+
+# Local scratch/test artefacts
+.DS_Store
+tmp/
+*.log
+test-output/
+private-fixtures/
+whiteboard-photo*
+*.xlsx
+*.csv
+!tests/fixtures/**/*.csv
+
+# Editors
+.vscode/
+.idea/

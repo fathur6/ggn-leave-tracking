@@ -1,0 +1,59 @@
+<style>
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: #f5f7fb; color: #15223a; }
+  button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 3px solid #9bb4ff; outline-offset: 2px;
+  }
+  .field {
+    width: 100%; border-radius: .5rem; border: 1px solid #cbd5e1;
+    padding: .5rem .75rem; font-size: .875rem; font-weight: 500; background: #fff; color: #15223a;
+  }
+  .field:disabled { background: #f1f5f9; color: #64748b; }
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: #c5cfdf transparent; }
+  .scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: #c5cfdf; border-radius: 999px; }
+  [role="dialog"]:focus { outline: none; }
+  .sticky-col { position: sticky; left: 0; z-index: 5; }
+  .sticky-head { position: sticky; top: 0; z-index: 10; }
+  .tm-sticky { position: sticky; left: 0; z-index: 4; }
+  .tm-grid-line { border-right: 1px solid #e2e8f0; }
+  .tm-weekend { background: repeating-linear-gradient(135deg, #f1f5f9, #f1f5f9 6px, #e2e8f0 6px, #e2e8f0 7px); }
+  .tm-holiday { background: #fef3c7; }
+  .tm-today-line { position: absolute; top: 0; bottom: 0; width: 2px; background: #d93e5b; pointer-events: none; z-index: 6; }
+  .cal-cell { min-height: 108px; }
+  .cal-cell-other { background: #f8fafc; color: #94a3b8; }
+  .office-display { font-size: 1.18rem; }
+  .office-display .office-title { font-size: clamp(1.6rem, 3vw, 2.6rem); }
+  .office-display table { font-size: clamp(1rem, 1.35vw, 1.45rem); }
+  .office-display th, .office-display td { padding-top: .8rem; padding-bottom: .8rem; }
+  .row-today { background: #fff7ed !important; box-shadow: inset 4px 0 0 #d98d13; }
+  .wb-cell-today { box-shadow: inset 0 0 0 2px #d98d13; }
+  .wb-pending { border-style: dashed !important; }
+  .print-only { display: none; }
+  @media (max-width: 767px) {
+    .scroll-hint::before {
+      content: "Geser ke kanan →"; display: block; text-align: right; font-size: 10px; font-weight: 600;
+      color: #64748b; padding-bottom: 4px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+  }
+  @page { size: landscape; margin: 10mm; }
+  @media print {
+    aside, header, .no-print { display: none !important; }
+    body { background: #fff; }
+    main { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+    .print-only { display: block; }
+    .rounded-2xl { break-inside: avoid; }
+    .print-area { overflow: visible !important; max-height: none !important; }
+    table { font-size: 10px !important; }
+    th, td { padding: 4px 6px !important; }
+    .sticky-col, .sticky-head, .tm-sticky { position: static !important; }
+    .shadow-sm, .shadow-xl, .shadow-2xl { box-shadow: none !important; }
+    a[href]:after { content: ""; }
+  }
+  @media print and (orientation: portrait) {
+    @page { size: A4 landscape; }
+  }
+</style>

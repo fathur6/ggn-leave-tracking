@@ -1,0 +1,11 @@
+# Only src/ is the Apps Script rootDir. These patterns provide a safety net.
+**/node_modules/**
+**/tests/**
+**/docs/**
+**/.git/**
+**/.github/**
+**/*.md
+**/package.json
+**/package-lock.json
+**/.clasprc.json
+**/.env*

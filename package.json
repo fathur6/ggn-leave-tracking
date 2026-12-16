@@ -1,0 +1,18 @@
+{
+  "name": "ggn-leave-tracking",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GGN Leave Tracking — Staff Leave, Movement & Availability Management System (PPS UniSZA, Google Apps Script + Google Sheets).",
+  "scripts": {
+    "test": "node --test tests/*/*.test.js",
+    "test:parser": "node --test tests/parser/parser.test.js",
+    "test:reconciliation": "node --test tests/reconciliation/reconciliation.test.js",
+    "test:dates": "node --test tests/dates/dates.test.js",
+    "test:permissions": "node --test tests/permissions/permissions.test.js",
+    "test:workflow": "node --test tests/integration/workflow.test.js",
+    "scan:secrets": "node scripts/secret-scan.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

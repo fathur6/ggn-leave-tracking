@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base target="_top" />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GGN Leave Tracking · PPS UniSZA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Manrope", "sans-serif"],
+              mono: ["JetBrains Mono", "monospace"],
+            },
+            colors: {
+              ink: "#15223a",
+              canvas: "#f5f7fb",
+              cobalt: "#2856d7",
+              mint: "#16a679",
+              amber: "#d98d13",
+              rose: "#d93e5b",
+            },
+          },
+        },
+      };
+    </script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+    <?!= include('Styles') ?>
+  </head>
+  <body>
+    <meta name="app-initial-view" content="<?= initialView || '' ?>" />
+    <meta name="app-initial-email" content="<?= initialEmail || '' ?>" />
+    <div id="ggn-leave-root"></div>
+    <?!= include('Translations') ?>
+    <?!= include('Components') ?>
+    <?!= include('App') ?>
+  </body>
+</html>

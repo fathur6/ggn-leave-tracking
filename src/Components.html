@@ -1,0 +1,471 @@
+<script type="text/babel" data-presets="react">
+(function () {
+  const { useState, useEffect, useMemo, useRef, useContext, createContext } = React;
+
+  const DICT = window.GGN_TRANSLATIONS || { en: {}, my: {} };
+
+  function translate(key, lang, vars) {
+    const table = DICT[lang] || DICT.en;
+    let text = (table && table[key]) || (DICT.en && DICT.en[key]) || key;
+    if (vars) {
+      Object.keys(vars).forEach(function (k) {
+        text = text.replace(new RegExp('\\{' + k + '\\}', 'g'), String(vars[k]));
+      });
+    }
+    return text;
+  }
+
+  const LangCtx = createContext({ lang: 'en', t: function (k) { return translate(k, 'en'); } });
+  function useT() { return useContext(LangCtx); }
+
+  const COLOURS = {
+    amber: { badge: 'border-amber-300 bg-amber-50 text-amber-900', bar: 'bg-amber-400', dot: 'bg-amber-500', border: 'border-amber-300', soft: 'bg-amber-50', text: 'text-amber-800', hex: '#d98d13' },
+    rose: { badge: 'border-rose-300 bg-rose-50 text-rose-900', bar: 'bg-rose-400', dot: 'bg-rose-500', border: 'border-rose-300', soft: 'bg-rose-50', text: 'text-rose-800', hex: '#d93e5b' },
+    orange: { badge: 'border-orange-300 bg-orange-50 text-orange-900', bar: 'bg-orange-400', dot: 'bg-orange-500', border: 'border-orange-300', soft: 'bg-orange-50', text: 'text-orange-800', hex: '#ea7a1c' },
+    violet: { badge: 'border-violet-300 bg-violet-50 text-violet-900', bar: 'bg-violet-400', dot: 'bg-violet-500', border: 'border-violet-300', soft: 'bg-violet-50', text: 'text-violet-800', hex: '#7c5cd6' },
+    cobalt: { badge: 'border-blue-300 bg-blue-50 text-blue-900', bar: 'bg-cobalt', dot: 'bg-cobalt', border: 'border-blue-300', soft: 'bg-blue-50', text: 'text-blue-800', hex: '#2856d7' },
+    mint: { badge: 'border-emerald-300 bg-emerald-50 text-emerald-900', bar: 'bg-mint', dot: 'bg-mint', border: 'border-emerald-300', soft: 'bg-emerald-50', text: 'text-emerald-800', hex: '#16a679' },
+    slate: { badge: 'border-slate-300 bg-slate-100 text-slate-800', bar: 'bg-slate-400', dot: 'bg-slate-500', border: 'border-slate-300', soft: 'bg-slate-50', text: 'text-slate-700', hex: '#64748b' }
+  };
+  function colour(token) { return COLOURS[token] || COLOURS.slate; }
+
+  function callServer(name) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      if (!(window.google && google.script && google.script.run)) {
+        reject(new Error('This application must be opened through Google Apps Script.'));
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || typeof res !== 'object') { reject(new Error('Empty server response.')); return; }
+          if (res.success === false) {
+            const error = new Error(res.message || res.errorCode || 'Request failed.');
+            error.code = res.errorCode || 'ERROR';
+            error.requestId = res.requestId || '';
+            reject(error);
+            return;
+          }
+          resolve(res.data);
+        })
+        .withFailureHandler(function (err) {
+          reject(new Error((err && err.message) ? err.message : String(err)));
+        })[name].apply(null, args);
+    });
+  }
+
+  function klTodayIso() {
+    const shifted = new Date(Date.now() + 480 * 60000);
+    return shifted.toISOString().slice(0, 10);
+  }
+  function klNowParts() {
+    const shifted = new Date(Date.now() + 480 * 60000);
+    return {
+      date: shifted.toISOString().slice(0, 10),
+      time: shifted.toISOString().slice(11, 19),
+      full: shifted.toISOString().slice(0, 19).replace('T', ' ') + ' MYT'
+    };
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function parseIso(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
+    const p = iso.slice(0, 10).split('-').map(Number);
+    const d = new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    return { y: p[0], m: p[1], d: p[2], dow: d.getUTCDay() };
+  }
+  function formatDate(iso) {
+    const p = parseIso(iso);
+    return p ? pad2(p.d) + '/' + pad2(p.m) + '/' + p.y : '';
+  }
+  function formatShort(iso) {
+    const p = parseIso(iso);
+    return p ? p.d + '/' + p.m : '';
+  }
+  function addDaysIso(iso, days) {
+    const p = parseIso(iso);
+    if (!p) return iso;
+    const ms = Date.UTC(p.y, p.m - 1, p.d) + days * 86400000;
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+  function monthLabelFromIso(iso, lang) {
+    if (!iso) return '';
+    const p = parseIso(iso);
+    if (!p) return iso;
+    return translate('month.' + p.m, lang || 'en') + ' ' + p.y;
+  }
+  function formatDateTime(iso, lang) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    try {
+      return d.toLocaleString(lang === 'my' ? 'ms-MY' : 'en-GB', {
+        timeZone: 'Asia/Kuala_Lumpur', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+      });
+    } catch (e) {
+      return d.toISOString();
+    }
+  }
+  function formatDuration(minutes) {
+    if (minutes === null || minutes === undefined) return '';
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return minutes + ' min';
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    if (h < 24) return h + 'h' + (m ? ' ' + m + 'm' : '');
+    return Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+  }
+  function itemLabel(item, lang) {
+    if (!item) return '';
+    if (lang === 'my') return item.labelMy || item.leaveTypeNameMy || item.nameMy || item.staffDisplayName || '';
+    return item.labelEn || item.leaveTypeNameEn || item.nameEn || item.staffDisplayName || '';
+  }
+  function staffUnitName(unit, lang) {
+    if (!unit) return '';
+    return lang === 'my' ? (unit.unitNameMy || unit.unit_name_my || unit.unitNameEn || '') : (unit.unitNameEn || unit.unit_name_en || '');
+  }
+  function roleLabel(role, lang) { return translate('role.' + role, lang); }
+  function statusLabel(kind, value, lang) { return value ? translate('status.' + kind + '.' + value, lang) : ''; }
+  function reviewReasonLabel(reason, lang) { return translate('reviewReason.' + reason, lang); }
+
+  function safeStorageGet(key, fallback) {
+    try { const v = window.localStorage.getItem(key); return v === null ? fallback : v; } catch (e) { return fallback; }
+  }
+  function safeStorageSet(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (e) { /* ignore */ }
+  }
+  function downloadText(filename, content, mime) {
+    const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 500);
+  }
+  function csvCell(value) {
+    let s = value === null || value === undefined ? '' : String(value);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function buildCsv(columns, rows, lang) {
+    const header = columns.map(function (c) { return csvCell(lang === 'my' ? (c.labelMy || c.labelEn) : (c.labelEn || c.labelMy)); }).join(',');
+    const lines = rows.map(function (row) {
+      return columns.map(function (c) { return csvCell(row[c.key]); }).join(',');
+    });
+    return '\uFEFF' + [header].concat(lines).join('\r\n');
+  }
+
+  const ICON_PATHS = {
+    grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    board: 'M3 5h18v14H3zM3 9h18M9 9v10M15 9v10',
+    timeline: 'M3 6h18M3 12h18M3 18h18M7 4v4M13 10v4M17 16v4',
+    calendar: 'M4 5h16v16H4zM4 9h16M8 3v4M16 3v4',
+    list: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+    restore: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5',
+    users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+    sync: 'M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M3 21v-5h5',
+    review: 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+    report: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+    audit: 'M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7zM9 12l2 2 4-4',
+    settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 .6 1.51 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.6.56 1.1 1.1 1.4.33.17.7.25 1.08.25H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.35z',
+    menu: 'M4 6h16M4 12h16M4 18h16',
+    close: 'M6 6l12 12M18 6L6 18',
+    search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
+    refresh: 'M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5',
+    print: 'M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z',
+    download: 'M12 3v12M7 10l5 5 5-5M4 21h16',
+    warning: 'M12 3l10 18H2zM12 9v5M12 17h.01',
+    check: 'M4 12l5 5L20 6',
+    info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01',
+    clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+    filter: 'M3 5h18l-7 8v6l-4 2v-8z',
+    plus: 'M12 5v14M5 12h14',
+    edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+    ban: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM4.9 4.9l14.2 14.2',
+    undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+    chevronLeft: 'M15 6l-6 6 6 6',
+    chevronRight: 'M9 6l6 6-6 6',
+    external: 'M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4',
+    globe: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2c3 3.5 3 16.5 0 20M12 2c-3 3.5-3 16.5 0 20',
+    lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+    mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+    fullscreen: 'M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5'
+  };
+  function Icon(props) {
+    const name = props.name || 'info';
+    const d = ICON_PATHS[name] || ICON_PATHS.info;
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={props.strokeWidth || 1.9}
+        strokeLinecap="round" strokeLinejoin="round" className={props.className || 'h-4 w-4'}>
+        <path d={d} />
+      </svg>
+    );
+  }
+
+  function Button(props) {
+    const variant = props.variant || 'primary';
+    const size = props.size || 'md';
+    const base = 'inline-flex items-center justify-center gap-2 rounded-lg font-bold transition disabled:cursor-not-allowed disabled:opacity-50';
+    const sizes = { sm: 'px-2.5 py-1.5 text-[11px]', md: 'px-3.5 py-2 text-xs', lg: 'px-4 py-2.5 text-sm' };
+    const variants = {
+      primary: 'bg-cobalt text-white hover:bg-blue-700 shadow-sm',
+      dark: 'bg-ink text-white hover:bg-slate-800 shadow-sm',
+      secondary: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+      ghost: 'text-slate-600 hover:bg-slate-100 hover:text-ink',
+      danger: 'bg-rose text-white hover:bg-rose-700 shadow-sm',
+      success: 'bg-mint text-white hover:bg-emerald-700 shadow-sm',
+      warning: 'bg-amber text-white hover:bg-amber-700 shadow-sm'
+    };
+    const cls = base + ' ' + (sizes[size] || sizes.md) + ' ' + (variants[variant] || variants.primary) + (props.className ? ' ' + props.className : '');
+    return (
+      <button type={props.type || 'button'} className={cls} onClick={props.onClick} disabled={props.disabled || props.busy} title={props.title} aria-label={props.ariaLabel}>
+        {props.busy ? <Spinner className="h-3.5 w-3.5" /> : (props.icon ? <Icon name={props.icon} className="h-3.5 w-3.5" /> : null)}
+        {props.children}
+      </button>
+    );
+  }
+
+  function Card(props) {
+    return <section className={'rounded-2xl border border-slate-200 bg-white shadow-sm ' + (props.className || '')}>{props.children}</section>;
+  }
+  function SectionTitle(props) {
+    return (
+      <div className={'mb-3 flex flex-wrap items-end justify-between gap-2 ' + (props.className || '')}>
+        <div>
+          <h2 className="text-sm font-extrabold tracking-tight text-ink sm:text-base">{props.title}</h2>
+          {props.subtitle ? <p className="mt-0.5 text-xs text-slate-500">{props.subtitle}</p> : null}
+        </div>
+        {props.actions ? <div className="flex flex-wrap items-center gap-2">{props.actions}</div> : null}
+      </div>
+    );
+  }
+  function Badge(props) {
+    const c = colour(props.colourToken || 'slate');
+    return <span className={'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ' + c.badge + (props.className ? ' ' + props.className : '')}>{props.children}</span>;
+  }
+  function Spinner(props) {
+    return (
+      <svg className={'animate-spin ' + (props.className || 'h-4 w-4')} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3"></circle>
+        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round"></path>
+      </svg>
+    );
+  }
+  function LoadingBlock(props) {
+    const { t } = useT();
+    return (
+      <div role="status" className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-10 text-sm font-semibold text-slate-500">
+        <Spinner className="h-5 w-5 text-cobalt" /> <span>{props.label || t('common.loading')}</span>
+      </div>
+    );
+  }
+  function EmptyState(props) {
+    return (
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-8 text-center">
+        <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-500"><Icon name={props.icon || 'info'} className="h-5 w-5" /></div>
+        <p className="text-sm font-bold text-ink">{props.title}</p>
+        {props.description ? <p className="mt-1 text-xs leading-5 text-slate-500">{props.description}</p> : null}
+        {props.action ? <div className="mt-4">{props.action}</div> : null}
+      </div>
+    );
+  }
+  function ErrorBanner(props) {
+    const { t } = useT();
+    if (!props.message) return null;
+    return (
+      <div role="alert" className="mb-4 flex items-start justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <span className="flex items-start gap-2"><Icon name="warning" className="mt-0.5 h-4 w-4 flex-none" /><span>{props.message}</span></span>
+        {props.onDismiss ? <button className="flex-none font-bold underline" onClick={props.onDismiss}>{t('common.dismiss')}</button> : null}
+      </div>
+    );
+  }
+  function Notice(props) {
+    const tones = { info: 'border-blue-200 bg-blue-50 text-blue-900', warning: 'border-amber-200 bg-amber-50 text-amber-900', success: 'border-emerald-200 bg-emerald-50 text-emerald-900', danger: 'border-rose-200 bg-rose-50 text-rose-900' };
+    return (
+      <div className={'flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs leading-5 ' + (tones[props.tone] || tones.info) + (props.className ? ' ' + props.className : '')}>
+        <Icon name={props.tone === 'warning' ? 'warning' : props.tone === 'success' ? 'check' : 'info'} className="mt-0.5 h-4 w-4 flex-none" />
+        <div className="min-w-0">{props.children}</div>
+      </div>
+    );
+  }
+  function Field(props) {
+    return (
+      <label className={'block ' + (props.className || '')}>
+        <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500">{props.label}{props.required ? <span className="text-rose"> *</span> : null}</span>
+        {props.children}
+        {props.hint ? <span className="mt-1 block text-[11px] leading-4 text-slate-500">{props.hint}</span> : null}
+      </label>
+    );
+  }
+  function TextInput(props) {
+    return <input type={props.type || 'text'} className={'field ' + (props.className || '')} value={props.value === undefined || props.value === null ? '' : props.value}
+      onChange={props.onChange} placeholder={props.placeholder} disabled={props.disabled} min={props.min} max={props.max} step={props.step} autoComplete="off" />;
+  }
+  function Select(props) {
+    return (
+      <select className={'field ' + (props.className || '')} value={props.value === undefined || props.value === null ? '' : props.value}
+        onChange={props.onChange} disabled={props.disabled}>
+        {props.children}
+      </select>
+    );
+  }
+  function Textarea(props) {
+    return <textarea className={'field min-h-[84px] ' + (props.className || '')} value={props.value === undefined || props.value === null ? '' : props.value}
+      onChange={props.onChange} placeholder={props.placeholder} disabled={props.disabled} rows={props.rows || 3} />;
+  }
+  function Checkbox(props) {
+    return (
+      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+        <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-cobalt focus:ring-cobalt" checked={!!props.checked} onChange={props.onChange} disabled={props.disabled} />
+        <span>{props.label}</span>
+      </label>
+    );
+  }
+  function Modal(props) {
+    const ref = useRef(null);
+    useEffect(function () {
+      function onKey(e) { if (e.key === 'Escape' && props.onClose) props.onClose(); }
+      document.addEventListener('keydown', onKey);
+      if (ref.current) ref.current.focus();
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return function () { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    }, []);
+    return (
+      <div className="fixed inset-0 z-40 grid place-items-center bg-ink/40 p-3 sm:p-5" role="dialog" aria-modal="true" aria-label={props.title}>
+        <div ref={ref} tabIndex={-1} className={'max-h-full w-full overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl scroll-thin sm:p-6 ' + (props.size === 'lg' ? 'max-w-4xl' : props.size === 'sm' ? 'max-w-md' : 'max-w-2xl')}>
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-extrabold tracking-tight text-ink">{props.title}</h2>
+              {props.subtitle ? <p className="mt-0.5 text-xs text-slate-500">{props.subtitle}</p> : null}
+            </div>
+            <button type="button" onClick={props.onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close"><Icon name="close" className="h-5 w-5" /></button>
+          </div>
+          {props.children}
+        </div>
+      </div>
+    );
+  }
+  function Drawer(props) {
+    const ref = useRef(null);
+    useEffect(function () {
+      function onKey(e) { if (e.key === 'Escape' && props.onClose) props.onClose(); }
+      document.addEventListener('keydown', onKey);
+      if (ref.current) ref.current.focus();
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return function () { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+    }, []);
+    return (
+      <div className="fixed inset-0 z-40 flex justify-end bg-ink/30" role="dialog" aria-modal="true" aria-label={props.title}>
+        <div className="absolute inset-0" onClick={props.onClose} aria-hidden="true"></div>
+        <aside ref={ref} tabIndex={-1} className="relative h-full w-full max-w-xl overflow-y-auto bg-white p-5 shadow-2xl scroll-thin sm:p-6">
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-extrabold tracking-tight text-ink">{props.title}</h2>
+              {props.subtitle ? <p className="mt-0.5 text-xs text-slate-500">{props.subtitle}</p> : null}
+            </div>
+            <button type="button" onClick={props.onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close"><Icon name="close" className="h-5 w-5" /></button>
+          </div>
+          {props.children}
+        </aside>
+      </div>
+    );
+  }
+  function Pagination(props) {
+    const { t } = useT();
+    if (!props.totalPages || props.totalPages <= 1) return null;
+    return (
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <span>{t('common.showing')} {props.total || 0} {t('common.results')} · {t('common.page')} {props.page} {t('common.of')} {props.totalPages}</span>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" disabled={props.page <= 1} onClick={function () { props.onPage(props.page - 1); }}><Icon name="chevronLeft" className="h-3.5 w-3.5" />{t('common.previous')}</Button>
+          <Button variant="secondary" size="sm" disabled={props.page >= props.totalPages} onClick={function () { props.onPage(props.page + 1); }}>{t('common.next')}<Icon name="chevronRight" className="h-3.5 w-3.5" /></Button>
+        </div>
+      </div>
+    );
+  }
+  function Tabs(props) {
+    return (
+      <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
+        {props.tabs.map(function (tab) {
+          const active = props.value === tab.key;
+          return (
+            <button key={tab.key} type="button" role="tab" aria-selected={active} onClick={function () { props.onChange(tab.key); }}
+              className={'rounded-lg px-3 py-1.5 text-xs font-bold transition ' + (active ? 'bg-ink text-white shadow-sm' : 'text-slate-600 hover:bg-white/70')}>
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  function KpiCard(props) {
+    return (
+      <div className={'rounded-2xl border bg-white p-4 shadow-sm ' + (props.emphasis ? 'border-cobalt/30 ring-1 ring-cobalt/10' : 'border-slate-200')}>
+        <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500">{props.label}</p>
+        <div className="mt-2 flex items-end justify-between gap-2">
+          <p className="text-2xl font-extrabold leading-none tracking-tight text-ink sm:text-3xl">{props.value}</p>
+          {props.badge ? <span className={'rounded-full px-2 py-0.5 text-[10px] font-extrabold ' + (colour(props.badgeTone || 'slate').badge)}>{props.badge}</span> : null}
+        </div>
+        {props.hint ? <p className="mt-2 text-[11px] leading-4 text-slate-500">{props.hint}</p> : null}
+      </div>
+    );
+  }
+  function HBarChart(props) {
+    const items = props.items || [];
+    const max = Math.max(1, ...items.map(function (i) { return Number(i.value) || 0; }));
+    return (
+      <div className="space-y-2.5" role="img" aria-label={props.title || 'chart'}>
+        {items.map(function (item) {
+          const c = colour(item.colourToken || 'cobalt');
+          const pct = Math.round(((Number(item.value) || 0) / max) * 100);
+          return (
+            <div key={item.key || item.label} className="grid grid-cols-[minmax(110px,42%)_1fr_auto] items-center gap-2 text-xs">
+              <span className="truncate font-semibold text-slate-600" title={item.label}>{item.label}</span>
+              <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+                <div className={'h-full rounded-full ' + c.bar} style={{ width: Math.max(pct, Number(item.value) ? 3 : 0) + '%' }}></div>
+              </div>
+              <span className="w-8 text-right font-extrabold text-ink">{item.value}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  function TrendBars(props) {
+    const items = props.items || [];
+    const max = Math.max(1, ...items.map(function (i) { return (Number(i.a) || 0) + (Number(i.b) || 0); }));
+    return (
+      <div className="flex h-40 items-end gap-1.5 overflow-x-auto pb-1 scroll-thin" role="img" aria-label={props.title || 'trend'}>
+        {items.map(function (item, idx) {
+          const ah = Math.round(((Number(item.a) || 0) / max) * 100);
+          const bh = Math.round(((Number(item.b) || 0) / max) * 100);
+          return (
+            <div key={idx} className="flex min-w-[26px] flex-1 flex-col items-center gap-1" title={item.title || ''}>
+              <div className="flex h-28 w-full max-w-[22px] flex-col justify-end overflow-hidden rounded-md bg-slate-100">
+                <div className="w-full bg-amber-300" style={{ height: bh + '%' }}></div>
+                <div className="w-full bg-cobalt" style={{ height: ah + '%' }}></div>
+              </div>
+              <span className="text-[9px] font-semibold text-slate-500">{item.label}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  window.GGN = {
+    t: translate, translate: translate, LangCtx: LangCtx, useT: useT, COLOURS: COLOURS, colour: colour,
+    callServer: callServer, klTodayIso: klTodayIso, klNowParts: klNowParts, pad2: pad2, parseIso: parseIso,
+    formatDate: formatDate, formatShort: formatShort, addDaysIso: addDaysIso, monthLabelFromIso: monthLabelFromIso,
+    formatDateTime: formatDateTime, formatDuration: formatDuration, itemLabel: itemLabel, staffUnitName: staffUnitName,
+    roleLabel: roleLabel, statusLabel: statusLabel, reviewReasonLabel: reviewReasonLabel,
+    safeStorageGet: safeStorageGet, safeStorageSet: safeStorageSet, downloadText: downloadText, csvCell: csvCell, buildCsv: buildCsv,
+    Icon: Icon, Button: Button, Card: Card, SectionTitle: SectionTitle, Badge: Badge, Spinner: Spinner,
+    LoadingBlock: LoadingBlock, EmptyState: EmptyState, ErrorBanner: ErrorBanner, Notice: Notice, Field: Field,
+    TextInput: TextInput, Select: Select, Textarea: Textarea, Checkbox: Checkbox, Modal: Modal, Drawer: Drawer,
+    Pagination: Pagination, Tabs: Tabs, KpiCard: KpiCard, HBarChart: HBarChart, TrendBars: TrendBars
+  };
+})();
+</script>
