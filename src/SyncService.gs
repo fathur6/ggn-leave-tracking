@@ -432,8 +432,13 @@ function runScheduledSync() {
     return { status: 'PAUSED', message: 'Automatic synchronisation is disabled.' };
   }
   try {
-    return executeSyncRun_(effective || active || 'scheduled-trigger', { executionType: 'SCHEDULED' });
+    return withSyncLock_(function () {
+      return executeSyncRun_(effective || active || 'scheduled-trigger', { executionType: 'SCHEDULED' });
+    }, 500);
   } catch (error) {
+    if (error && error.code === 'SYNC_IN_PROGRESS') {
+      return { status: 'SKIPPED', message: 'Another synchronisation job is already running; this scheduled tick was skipped.' };
+    }
     return { status: 'FAILED', errorCode: error.code || 'ERROR', message: safeErrorMessage_(error) };
   }
 }
@@ -518,6 +523,9 @@ function getSyncStatus() {
     const warnings = [];
     if (!gmail.authorized) warnings.push({ code: gmail.errorCode || 'GMAIL_AUTH_REQUIRED', message: gmail.message });
     if (!config.mailbox) warnings.push({ code: 'MAILBOX_NOT_CONFIGURED', message: 'Set GMAIL_MAILBOX in Script Properties.' });
+    if (config.mailbox && gmail.authorized && gmail.email && config.mailbox.toLowerCase() !== gmail.email.toLowerCase()) {
+      warnings.push({ code: 'MAILBOX_MISMATCH', message: 'Configured GMAIL_MAILBOX (' + config.mailbox + ') does not match the authorised Gmail account (' + gmail.email + '). Synchronisation will not run until they match or the correct mailbox owner authorises the deployment.' });
+    }
     if (!config.senderAllowlist.length) warnings.push({ code: 'SENDER_ALLOWLIST_EMPTY', message: 'Set GMAIL_SENDER_ALLOWLIST in Script Properties.' });
     if (!triggers.length) warnings.push({ code: 'TRIGGER_NOT_INSTALLED', message: 'Scheduled synchronisation trigger is not installed.' });
     if (!autoEnabled) warnings.push({ code: 'SYNC_PAUSED', message: 'Automatic synchronisation is paused by an administrator.' });
@@ -615,6 +623,12 @@ function installSyncTrigger(payload) {
     }
     return withDbLock_(function () {
       const ss = openDb_();
+      const config = getMailboxConfig_();
+      const gmail = gmailAuthorizationStatus_();
+      if (!gmail.authorized) throw appError_('GMAIL_AUTH_REQUIRED', gmail.message || 'Gmail authorisation is required before installing the trigger.');
+      if (config.mailbox && gmail.email && config.mailbox.toLowerCase() !== gmail.email.toLowerCase()) {
+        throw appError_('MAILBOX_MISMATCH', 'Configured GMAIL_MAILBOX (' + config.mailbox + ') does not match the authorised Gmail account (' + gmail.email + '). Align GMAIL_MAILBOX with the execution mailbox before installing the trigger.');
+      }
       listProjectSyncTriggers_().forEach(function (t) { ScriptApp.deleteTrigger(t); });
       const trigger = ScriptApp.newTrigger('runScheduledSync').timeBased().everyMinutes(interval).create();
       writeSettingValue_(ss, 'sync_interval_minutes', String(interval), actor.email, 'number', DEFAULT_SETTINGS_.sync_interval_minutes.description);

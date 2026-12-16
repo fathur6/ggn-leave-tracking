@@ -64,13 +64,17 @@ function getGmailMessage_(messageId) {
   return Gmail.Users.Messages.get('me', clean_(messageId), { format: 'full' });
 }
 
-function decodeBase64Url_(data) {
+function decodeGmailBodyData_(data) {
   if (!data) return '';
   try {
-    const decoded = (typeof Utilities.base64DecodeWebSafe === 'function')
-      ? Utilities.base64DecodeWebSafe(data)
-      : Utilities.base64Decode(data);
-    return Utilities.newBlob(decoded).getDataAsString();
+    if (typeof data === 'string') {
+      // Standard Gmail REST API returns base64url without padding. Normalise and decode.
+      let normalised = data.replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '');
+      while (normalised.length % 4 !== 0) normalised += '=';
+      return Utilities.newBlob(Utilities.base64Decode(normalised)).getDataAsString();
+    }
+    // Apps Script Advanced Gmail Service may return body.data already as a byte array.
+    return Utilities.newBlob(data).getDataAsString();
   } catch (error) {
     return '';
   }
@@ -80,7 +84,7 @@ function collectGmailBodyParts_(payload, acc) {
   if (!payload) return;
   const mime = clean_(payload.mimeType).toLowerCase();
   if (payload.body && payload.body.data) {
-    const text = decodeBase64Url_(payload.body.data);
+    const text = decodeGmailBodyData_(payload.body.data);
     if (mime === 'text/plain' && !acc.plain) acc.plain = text;
     else if (mime === 'text/html') acc.htmlParts.push(text);
     else if (!acc.plain && !acc.htmlParts.length && !mime) acc.plain = text;
