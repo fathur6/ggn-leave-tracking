@@ -1,0 +1,43 @@
+# User Guide — GGN Leave Tracking (Management & Staff)
+
+## Signing in
+
+Open the GGN Leave Tracking web app link provided by PPS. Sign in with your authorised UniSZA Google account. Only accounts explicitly registered and active in `Users_Roles` can enter. External Google accounts and unregistered UniSZA accounts are denied.
+
+Use the **EN | MY** toggle in the header to switch between English and Bahasa Malaysia. The page does not reload and your filters are preserved. Official staff names are not translated.
+
+## Navigation (role-dependent)
+
+Your sidebar only shows pages your role can access:
+
+- **Overview / Ringkasan** — management dashboard with today's availability, movements, pending applications (authorised management), coverage warnings, charts, sync freshness.
+- **Digital Whiteboard / Papan Putih Digital** — operational staff movement board (all active staff, even with no leave). Shows annual/other leave, medical/unavailable, CTR, course attendance, official duty, other movement and current status. Dashed outline = notified but not explicitly approved; sensitive categories may show as **Unavailable / Tidak Tersedia**. Click a date to open the record details. On desktop/tablet the board scrolls horizontally with staff names frozen; **Print / PDF** uses landscape format.
+- **Office Display Mode / Mod Paparan Pejabat** — full-screen board for a PPS monitor: hides navigation/admin controls, larger text, current date/time, data freshness, auto-refresh at configured interval, privacy-filtered only. Press Esc or **Exit display mode** to leave.
+- **Staff Timeline / Garis Masa Staf** — Gantt-style horizontal timeline: staff rows, dates horizontally; week/month/custom; previous/next/today; search/filter; weekends shaded, public holidays shaded, overlapping records stacked with indicators, red vertical line for today (Asia/Kuala_Lumpur; disappears when today is out of range).
+- **Leave Calendar / Kalendar Cuti** — month/week/day views with multi-day events, filters, holiday/weekend shading, day inspection panel, **Export ICS** of privacy-appropriate events (stable event IDs; no medical details for general roles). Google Calendar sync remains disabled until explicitly authorised.
+- **Leave Records / Rekod Cuti** — Staff role sees personal records only; management sees privacy-filtered records; secretariat/admin manage records.
+- **Cancelled Records / Rekod Dibatalkan** (secretariat/admin) — cancellation history, reasons, original notification references, restore action.
+- **Staff Directory / Direktori Staf** — directory with units/designations (secretariat/admin can manage and edit aliases).
+- **Email Synchronisation / Penyegerakan Emel** (secretariat/admin) — Gmail sync health, preview, trigger controls, history, backfill.
+- **Review Queue / Semakan Rekod** (secretariat/admin) — exceptions requiring action.
+- **Reports / Laporan** (management/secretariat/admin) — eight reports with CSV export and print-friendly landscape PDF.
+- **Audit Trail / Jejak Audit** (admin/secretariat) — traceable changes.
+- **Settings / Tetapan** (Super Admin) — configuration, units, categories, holidays, users, migration, integration preview.
+
+Direct page links and refresh work: filters are kept in the URL hash (e.g. `#/whiteboard?month=2026-12&unitId=...`). Closing a record details drawer returns to the same filtered list.
+
+## Understanding “No recorded absence”
+
+The dashboard uses **No recorded absence / Tiada ketidakhadiran direkodkan** deliberately. A missing leave record does **not** prove physical attendance. Pending/information-only notifications appear as active operational records but are **not** counted as approved leave or verified physical absence; coverage cards distinguish recorded (confirmed) availability from projected availability (including notified unconfirmed records).
+
+Recorded availability formula: `(Active staff − Unique staff with confirmed recorded absence) / Active staff × 100`.
+
+## Reports
+
+Reports are operational and role-filtered. **Recorded leave totals are not official leave entitlement or balance.** They include: monthly staff movement, upcoming leave and movement, staff availability, unit coverage, pending applications, unverified records, Gmail sync performance, annual recorded leave summary. Use **Export CSV** (safe cell handling) or **Print / PDF** (landscape). Sensitive categories are masked for roles without sensitive-category permission.
+
+## Recording details and privacy
+
+- Staff users cannot open other staff members' full record details; general views are privacy-filtered.
+- Medical/sensitive categories are shown as **Unavailable / Tidak Tersedia** to general users and always on shared/office displays.
+- Do not rely on this dashboard as an approval system: UniSZA E-Cuti remains authoritative.

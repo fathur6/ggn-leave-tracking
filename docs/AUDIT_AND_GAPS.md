@@ -1,0 +1,66 @@
+# Read-Only Audit, Decisions, Blockers & Pre-Deployment Review
+
+Date: 2026-12-16 (Asia/Kuala_Lumpur)
+
+## 1. Read-only audit results
+
+### Target repositories/projects
+| Item | Finding |
+|---|---|
+| GitHub target `fathur6/ggn-leave-tracking` | Newly created public repository, **empty** (no branches/files). Local repo initialised on `main`, remote set to target. |
+| Reference `fathur6/ggn-management-dashboard` | Public repo with single `Code.gs` (~2520 lines), `index.html` (~3550 lines), `appsscript.json`, `AccessDenied.html`, README, docs. React 18 CDN + ReactDOM + Babel standalone + Tailwind CDN + Manrope/JetBrains Mono. Visual tokens: ink `#15223a`, canvas `#f5f7fb`, cobalt `#2856d7`, mint `#16a679`, amber `#d98d13`, rose `#d93e5b`. Google identity + domain/People sheet RBAC; executeAs `USER_DEPLOYING`, access `ANYONE`; GitOps clasp flow; Script Properties `SPREADSHEET_ID`, `ADMIN_EMAILS`. **Not modified.** |
+| Target Apps Script project | Pulled and inspected: contained only `Code.js` with empty `myFunction() {}` and minimal manifest (V8, Asia/Singapore, no scopes/webapp). Original stub preserved/restored. |
+| Existing Apps Script deployment | One existing web-app `@HEAD` deployment (`AKfycb…/exec`) with `ANYONE_ANONYMOUS` access, no application code. **Security note:** before production deployment restrict/verify access settings as described in DEPLOYMENT.md; current implementation gates access in `doGet` with `resolvePageAccess_` and `appsscript.json` uses `access: ANYONE` (Google sign-in). |
+| Spreadsheet database | **Live inspection blocked** — direct Sheets API disabled/unavailable under available credentials; project not yet authorised for `SpreadsheetApp` execution via API. No spreadsheet data was read or modified. Non-destructive migrations + read-only `auditSpreadsheetStructure()` provided for the first authorised run. |
+| Local tools/accounts | git 2.54, gh authenticated as repository owner, clasp 3.3.0 logged in as GGN owner mailbox, Node v22.23.1. |
+| Linear | Searched authenticated Linear workspace for matching project/issue: **no GGN Leave Tracking project/issue exists** (existing GGN projects include Management Dashboard P-DAF-5, ShortLink, Event Management, etc.). Per workflow, proposed Linear record (not created without write-back authorisation): Project “GGN Leave Tracking” with issue(s) for database/staff, parser/fixtures, reconciliation/cancellation tombstones, RBAC/privacy, whiteboard/timeline/calendar, Gmail sync, review queue, reports/integration, deployment/docs. |
+
+## 2. Decisions made
+
+1. **Public repo placeholders:** no production spreadsheet id, Apps Script id, mailbox addresses, staff names, leave dates or whiteboard photo committed. Script Properties hold production identifiers. Test fixtures synthetic only (names like `DR. EXAMPLE BIN AHMAD`, `STAFF EXAMPLE`; placeholder sender `ecuti-notify@example.unisza.edu.my`).
+2. **Schema superset:** implemented all requested sheets/fields plus Amendment V2 fields and `Cancellation_Registry`; added helper fields (`leave_type_code`, `original_start_date/end_date`, `cancelled_dates`, review payload/excerpt fields, alias normalised name) while preserving requested field names. Kept `approval_status` canonical and migrated legacy `application_status` non-destructively.
+3. **Partial cancellation model:** keep `Leave_Records` row with `cancelled_dates` JSON array; full cancellation sets `tracking_status=CANCELLED`; original range preserved. Tombstones created per cancellation action with cancelled dates/range/fingerprint/source refs.
+4. **Duplicate copy window:** forwarded/direct copies with different message ids and same content fingerprint within 14 days → duplicate event only (`DUPLICATE_COPY`); identical pending applications far apart or ambiguous → review.
+5. **Generic leave mapping:** default `UNKNOWN` (operational label “Cuti / Leave”); secretariat can set verified mapping to e.g. `AL` in Settings.
+6. **Sensitivity:** seeded `ML`, `EL`, `OL` sensitive; masked as `Unavailable / Tidak Tersedia` for management/staff/display and always in `displayMode`; `UNKNOWN` generic leave is non-sensitive public label.
+7. **Gmail:** Advanced Gmail Service read-only (`gmail.readonly`), no send/forward/delete/modify; mock query in tests; forwarding configured manually in Gmail settings.
+8. **Integration:** authenticated `getIntegrationSummary()` contract only; no anonymous endpoint; reference repo untouched; patch proposed separately in docs/INTEGRATION.md.
+9. **Deployment:** not pushed/deployed; no production Script Properties, Gmail authorisation, trigger, data import or spreadsheet modifications performed.
+
+## 3. Blockers / pending approvals
+
+| Blocker | Impact | Needed to unblock |
+|---|---|---|
+| Apps Script project not authorised for runtime scopes under owning account (`SpreadsheetApp`, Gmail API) | Live spreadsheet structure audit, initialisation, preview sync, trigger installation, deployment cannot run | Owner opens Apps Script editor / authorises requested scopes (incl. Gmail read-only if Workspace admin requires), explicit approval to push/deploy |
+| Script Properties not configured | Mailbox, sender allowlist, DB id, admin emails unknown at runtime | Configure privately per DEPLOYMENT.md Phase D |
+| Gmail forwarding not configured | No live notifications reach GGN owner mailbox | Secretariat/owner perform Gmail filter/forwarding setup + test notification |
+| Existing `@HEAD` deployment access `ANYONE_ANONYMOUS` | Security review before production | Evaluate/restrict deployment access and verify with unauthorised account after authorised push |
+| Production staff/whiteboard data not supplied in repo (correctly) | Directory/whiteboard import not executed | Secretariat onboarding/import wizard or staff directory entry after approval |
+| Linear project absent | Work tracking not linked | Authorise creation of Linear project/issues with DAF key |
+
+## 4. Acceptance criteria status
+
+Demonstrated locally via automated tests (86 passed):
+- Staff directory displays active PPS staff (once seeded); whiteboard reproduces board purpose; parser handles verified templates accurately; pending/supported distinguishable from approved; info-only does not establish approval; duplicate sync no duplicate records; aliases resolve same staff id; unknown templates review; date ranges across months/years; medical/sensitive protected; manual entries retained; admins correct records with audit trail; availability counts unique staff; timeline today marker dynamic; EN/MY interfaces complete; dashboard/calendar consistent data; sync errors/stale visible; database restricted config; unauthorized users denied admin data; public repo secret scan; GGN-coherent design; deployment/rollback documented.
+
+Requires live authorised environment (not yet executed; not claimed as passed):
+- Live Gmail parsing against real forwarded notifications, test notification traversing complete pipeline, production trigger execution with developer computer off, actual production spreadsheet initialisation/import, production URL verification, browser UI testing in UniSZA Work profile.
+
+## 5. Required approvals before production
+
+1. Approval to push code to Apps Script project and authorise scopes under owner account.
+2. Approval to run read-only spreadsheet audit + non-destructive initialisation/migrations on production database (after backup snapshot).
+3. Approval to configure production Script Properties / forwarding / mailbox filter and install trigger.
+4. Approval of staff directory/units/holidays/roles seeding and whiteboard migration.
+5. Approval to create versioned production deployment and restrict access; verify unauthorised account denied.
+6. Approval to integrate card in GGN Management Dashboard / PPS Staff Portal (separate patch).
+
+## 6. Known limitations
+
+- Live production performance not measured; no unsupported load time claims.
+- Google Calendar sync intentionally disabled; ICS export provided.
+- Rejection/cancellation/amendment email templates disabled until representative UniSZA examples verified.
+- Retention policy not implemented as destructive deletion (pending approved UniSZA policy); soft-disable only.
+- Apps Script execution budget: very large backfills need multiple runs; worker processes oldest-incomplete window safely via overlapping window/processed dedupe; backfill max 2 years per execution.
+- Office Display Mode fullscreen needs browser user gesture; Esc exits.
+- No npm dependencies; frontend uses same CDN pattern as reference GGN dashboard.
