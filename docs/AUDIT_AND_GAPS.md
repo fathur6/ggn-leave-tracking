@@ -64,3 +64,23 @@ Requires live authorised environment (not yet executed; not claimed as passed):
 - Apps Script execution budget: very large backfills need multiple runs; worker processes oldest-incomplete window safely via overlapping window/processed dedupe; backfill max 2 years per execution.
 - Office Display Mode fullscreen needs browser user gesture; Esc exits.
 - No npm dependencies; frontend uses same CDN pattern as reference GGN dashboard.
+
+## 7. Execution update — 2026-12-16 (authorised deployment attempt)
+
+Executed after Aman's explicit approval:
+- ✅ **clasp push** of the complete 27-file Apps Script application to the target project (`src/`), including manifest OAuth scopes and Advanced Gmail Service declaration.
+- ✅ **Production Script Properties configured privately** in the Apps Script project (spreadsheet id, owner mailbox, official sender allowlist, allowed domain, admin mailbox, forwarding-to hint). `GMAIL_LABEL` is intentionally empty until the destination label/filter is created and verified in the owner mailbox. Values are not recorded in this public repository.
+- ✅ **Version 4** created and a **versioned production web-app deployment** created (`executeAs: USER_DEPLOYING`, `access: ANYONE` Google sign-in), preserving the pre-existing `@HEAD` deployment. Deployment URL kept in private operational notes, not committed here.
+- ✅ Temporary configuration/bootstrap deployments used during setup were deleted; remaining deployments: original `@HEAD` and versioned production deployment.
+- ✅ Work-account Sheets OAuth verified only for the Work profile account; it does **not** have permission on the production spreadsheet (403), so it could not be used for the database audit.
+
+Still blocked at runtime:
+- ⛔ **Owner account (`pps_tdakademik`) scope authorisation** could not be completed because the owner Google account is signed out in the available browser profile and requires interactive sign-in/2FA (handoff timed out). Until the owner signs in and grants Sheets + Gmail read-only + userinfo.email + trigger scopes, all runtime calls (`SpreadsheetApp`, `Gmail`, `ScriptApp`) fail and the web app returns access denied / authorisation required.
+- Consequently still pending: live `auditSpreadsheetStructure()`, `initializeDatabase()`/migrations, staff/unit/role/holiday seeding, whiteboard migration, Gmail forwarding configuration in secretariat + owner mailboxes, test notification pipeline, `previewSync`, trigger installation, and production access verification.
+
+Exact unblock steps for Aman/owner:
+1. Sign in to `script.google.com` as the owner mailbox account (`pps_tdakademik`) in a browser, open the Apps Script project, run `auditSpreadsheetStructure` once and click **Allow/Review permissions** for the requested scopes.
+2. Open the production web app URL as the owner, complete initialisation (`initializeDatabase` setup screen) or run `initializeDatabase` from the editor after checking `auditSpreadsheetStructure` output.
+3. Configure Gmail forwarding/filter in the secretariat mailbox and create destination label `GGN/Leave` + filter in owner mailbox; set `GMAIL_LABEL=GGN/Leave` if label filtering is used.
+4. Run Email Synchronisation → Preview, then install trigger (5 minutes) and run first sync.
+5. Seed staff/units/holidays/roles and run whiteboard migration wizard with confirmed reference years.

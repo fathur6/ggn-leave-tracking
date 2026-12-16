@@ -30,11 +30,12 @@ Legend: ✅ implemented & locally tested · ⏸️ pending account/admin approva
 - [x] Automated test suite: 86 tests passing
 - [x] Documentation: architecture, schema, parser, security, deployment/rollback, secretariat guide, user guide, test report, integration spec, audit/gaps
 - [x] Secret scan script + placeholder-only config; `.claspignore` excludes tests/docs
-- [ ] Push to Apps Script project / configure Script Properties / authorise scopes — **awaiting approval**
-- [ ] Live spreadsheet structure audit — **blocked by Apps Script runtime authorisation**
+- [x] Push to Apps Script project (`clasp push` completed) / production Script Properties configured privately / versioned production deployment created
+- [ ] Owner account scope authorisation (interactive sign-in required) — **blocked at owner sign-in**
+- [ ] Live spreadsheet structure audit — **blocked by owner scope authorisation**
 - [ ] Gmail forwarding setup + test notification pipeline — **awaiting mailbox owner/secretariat action**
-- [ ] Install trigger under owner account — **awaiting approval**
+- [ ] Install trigger under owner account — **blocked by owner scope authorisation**
 - [ ] Seed production staff/units/holidays/roles; whiteboard migration — **awaiting secretariat data/approval**
-- [ ] Production deployment version + restrict access + verify unauthorised account — **awaiting approval**
+- [x] Production deployment version created (version 4, access ANYONE Google sign-in, executeAs USER_DEPLOYING); verification pending owner authorisation
 - [ ] GGN Management Dashboard / PPS Staff Portal integration patch — **propose separately after approval**
 - [ ] Linear project/issue creation — **no matching project found; awaiting authorisation for write-back**
