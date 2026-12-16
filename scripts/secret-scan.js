@@ -44,7 +44,8 @@ const files = walk(root);
 for (const file of files) {
   const rel = path.relative(root, file);
   const base = path.basename(file);
-  // Forbidden local config files are enforced against git-tracked files below.
+  // Ignored local config files (.clasp.json etc.) are checked against git-tracked files below.
+  if (forbiddenFileNames.has(base)) continue;
   // Skip binary files and the scan script itself.
   if (rel === path.join('scripts', 'secret-scan.js')) continue;
   const ext = path.extname(file);
