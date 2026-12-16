@@ -3,6 +3,27 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createScenario, makeParsed } = require('../helpers/scenario');
 
+test('Calendar embed uses the existing page access and calendar permission', () => {
+  const env = createScenario();
+  env.as('staff@unisza.edu.my');
+  const staffAccess = env.call('resolvePageAccess_');
+  assert.equal(env.call('canAccessCalendarEmbed_', staffAccess), true);
+  assert.ok(env.call('doGet', { parameter: { embed: 'calendar', lang: 'en' } }).getContent());
+
+  env.as('display@unisza.edu.my');
+  const displayAccess = env.call('resolvePageAccess_');
+  assert.equal(env.call('canAccessCalendarEmbed_', displayAccess), false);
+  assert.ok(env.call('doGet', { parameter: { embed: 'calendar' } }).getContent());
+
+  env.as('external@gmail.com');
+  assert.equal(env.call('resolvePageAccess_').ok, false);
+  assert.equal(env.call('canAccessCalendarEmbed_', { ok: false }), false);
+
+  env.as('');
+  assert.equal(env.call('resolvePageAccess_').ok, false);
+  assert.equal(env.call('canAccessCalendarEmbed_', { ok: false }), false);
+});
+
 test('Unauthenticated access is denied (no anonymous fallback)', () => {
   const env = createScenario();
   env.as('');

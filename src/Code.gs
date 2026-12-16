@@ -9,6 +9,23 @@
 function doGet(event) {
   const access = resolvePageAccess_();
   if (!access.ok) return renderAccessDenied_(access);
+  const isCalendarEmbed = clean_(event && event.parameter ? event.parameter.embed : '').toLowerCase() === 'calendar';
+  if (isCalendarEmbed) {
+    if (!canAccessCalendarEmbed_(access)) {
+      return renderAccessDenied_({
+        email: access.email || '',
+        reason: 'unauthorized',
+        message: 'You do not have permission to view the Leave Calendar. Contact a PPS administrator.'
+      });
+    }
+    const template = HtmlService.createTemplateFromFile('CalendarEmbed');
+    template.lang = clean_(event && event.parameter ? event.parameter.lang : '').toLowerCase() === 'en' ? 'en' : 'my';
+    template.today = localTodayIso_();
+    return template.evaluate()
+      .setTitle('Kalendar Cuti · PPS UniSZA')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  }
   const requested = clean_(event && event.parameter && event.parameter.view).toLowerCase();
   const allowedKeys = NAV_ITEMS_.map(function (i) { return i.key; });
   const initialView = allowedKeys.indexOf(requested) === -1 ? '' : requested;
@@ -24,6 +41,12 @@ function doGet(event) {
     .setTitle('GGN Leave Tracking · PPS UniSZA')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
+function canAccessCalendarEmbed_(access) {
+  if (!access || !access.ok || !access.initialized) return false;
+  const role = clean_(access.role);
+  return (ROLE_PERMISSIONS_[role] || []).indexOf(PERMISSIONS_.VIEW_CALENDAR) !== -1;
 }
 
 function include(filename) {

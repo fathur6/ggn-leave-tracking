@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="<?= lang === 'en' ? 'en' : 'ms' ?>">
+  <head>
+    <base target="_top" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="calendar-lang" content="<?= lang ?>" />
+    <meta name="calendar-today" content="<?= today ?>" />
+    <title>Kalendar Cuti · PPS UniSZA</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eff3f7;
+        --surface: #fff;
+        --subtle: #f5f8fb;
+        --ink: #142840;
+        --muted: #4c5e72;
+        --line: #d5dfe9;
+        --accent: #08665e;
+        --accent-ink: #fff;
+        --gold: #be942b;
+        --amber: #784707;
+        --amber-bg: #fff1d5;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--bg); color: var(--ink); }
+      body { font: 13px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .calendar-card {
+        max-width: 1280px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-top: 3px solid var(--gold);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .calendar-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .calendar-head h2 {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        white-space: nowrap;
+      }
+      .calendar-controls {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+      }
+      .calendar-controls button {
+        min-height: 32px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--subtle);
+        color: var(--ink);
+        font: 700 12px/1.2 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        cursor: pointer;
+      }
+      .calendar-controls button:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .calendar-controls button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .calendar-controls button:disabled { opacity: 0.55; cursor: default; }
+      .calendar-controls .nav-button { width: 30px; padding: 0; font-size: 18px; }
+      .calendar-controls .today-button { padding: 4px 8px; }
+      .month-label {
+        min-width: 116px;
+        margin: 0 2px;
+        text-align: center;
+        font-size: 14px;
+        font-weight: 750;
+        line-height: 1.25;
+      }
+      .calendar-scroll {
+        max-height: 520px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+      .weekdays {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 4px;
+        padding: 6px 8px 2px;
+      }
+      .weekday {
+        padding-left: 4px;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .days {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 4px;
+        padding: 0 8px 8px;
+      }
+      .days.is-loading { opacity: 0.58; }
+      .day {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        min-height: clamp(60px, 8.4vw, 78px);
+        padding: 4px 5px;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--surface);
+      }
+      .day.weekend { background: var(--subtle); }
+      .day.holiday { background: #fff9ed; }
+      .day.today {
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .day.empty { border-color: transparent; background: transparent; }
+      .day-top { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+      .day-number { font-size: 12px; font-weight: 700; line-height: 1.1; }
+      .day.today .day-number { color: var(--accent); font-weight: 800; }
+      .event-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 99px;
+        background: var(--ink);
+        color: #fff;
+        font-size: 9px;
+        font-weight: 800;
+        line-height: 1;
+      }
+      .holiday-name {
+        overflow: hidden;
+        color: var(--amber);
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1.15;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .day-events { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .event-chip {
+        display: block;
+        overflow: hidden;
+        padding: 2px 4px;
+        border: 1px solid;
+        border-radius: 4px;
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1.2;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .event-chip.pending { border-style: dashed; }
+      .event-chip[data-colour="amber"] { background: #fff7e6; border-color: #e7be73; color: #6b4207; }
+      .event-chip[data-colour="rose"] { background: #fff1f3; border-color: #eeb0bb; color: #8a2435; }
+      .event-chip[data-colour="orange"] { background: #fff4e9; border-color: #efbd8b; color: #81440e; }
+      .event-chip[data-colour="violet"] { background: #f5f1ff; border-color: #c8b8f1; color: #4e328e; }
+      .event-chip[data-colour="cobalt"] { background: #eef3ff; border-color: #aebfea; color: #1e4489; }
+      .event-chip[data-colour="mint"] { background: #ecfaf4; border-color: #91d6bd; color: #0e614b; }
+      .event-chip[data-colour="slate"] { background: #f3f6fa; border-color: #c7d2df; color: #34465c; }
+      .more-events { color: var(--muted); font-size: 9px; font-weight: 750; line-height: 1.1; }
+      .calendar-status {
+        padding: 22px 14px;
+        color: var(--muted);
+        font-size: 12px;
+        text-align: center;
+      }
+      .calendar-status[hidden], .calendar-content[hidden] { display: none; }
+      .calendar-status button {
+        margin-top: 7px;
+        min-height: 32px;
+        padding: 5px 10px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--subtle);
+        color: var(--ink);
+        font: 700 12px system-ui, sans-serif;
+        cursor: pointer;
+      }
+      .calendar-status.is-error { color: var(--amber); }
+      @media (max-width: 460px) {
+        .calendar-head { align-items: flex-start; padding: 8px; }
+        .calendar-controls { width: 100%; }
+        .month-label { flex: 1; min-width: 0; font-size: 13px; }
+        .weekdays { padding: 5px 5px 2px; }
+        .days { gap: 3px; padding: 0 5px 5px; }
+        .weekday { padding-left: 2px; font-size: 8px; letter-spacing: 0.02em; }
+        .day { min-height: 60px; padding: 3px; gap: 2px; }
+        .event-chip { padding: 2px 2px; font-size: 8px; }
+        .holiday-name { font-size: 8px; }
+        .event-count { min-width: 14px; height: 14px; font-size: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="calendar-card" id="calendar-app" aria-labelledby="leave-calendar-title">
+      <header class="calendar-head">
+        <h2 id="leave-calendar-title" data-i18n="title">Kalendar Cuti</h2>
+        <div class="calendar-controls" role="group" aria-label="Navigasi kalendar">
+          <button type="button" class="nav-button" id="prev-month" aria-label="Bulan sebelumnya">‹</button>
+          <h3 class="month-label" id="month-label" aria-live="polite"></h3>
+          <button type="button" class="nav-button" id="next-month" aria-label="Bulan seterusnya">›</button>
+          <button type="button" class="today-button" id="today-button">Hari ini</button>
+        </div>
+      </header>
+      <div class="calendar-content" id="calendar-content" hidden>
+        <div class="calendar-scroll" id="calendar-scroll">
+          <div class="weekdays" id="weekdays"></div>
+          <div class="days" id="days" role="grid" aria-label="Kalendar Cuti"></div>
+        </div>
+      </div>
+      <div class="calendar-status" id="calendar-status" role="status" aria-live="polite">Memuatkan kalendar…</div>
+    </main>
+
+    <script>
+      (function () {
+        var DICT = {
+          my: {
+            title: 'Kalendar Cuti',
+            prev: 'Bulan sebelumnya',
+            next: 'Bulan seterusnya',
+            today: 'Hari ini',
+            loading: 'Memuatkan kalendar…',
+            loadError: 'Kalendar tidak dapat dimuatkan.',
+            retry: 'Cuba lagi',
+            gridLabel: 'Kalendar Cuti',
+            countLabel: 'rekod',
+            pending: 'Belum disahkan',
+            weekdays: ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'],
+            months: ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember']
+          },
+          en: {
+            title: 'Leave Calendar',
+            prev: 'Previous month',
+            next: 'Next month',
+            today: 'Today',
+            loading: 'Loading calendar…',
+            loadError: 'The calendar could not be loaded.',
+            retry: 'Try again',
+            gridLabel: 'Leave Calendar',
+            countLabel: 'records',
+            pending: 'Pending',
+            weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+            months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+          }
+        };
+
+        var lang = document.querySelector('meta[name="calendar-lang"]').getAttribute('content') === 'en' ? 'en' : 'my';
+        var t = DICT[lang];
+        var today = document.querySelector('meta[name="calendar-today"]').getAttribute('content') || '';
+        var state = { anchor: today, data: null, loading: false, error: '', requestId: 0 };
+
+        var titleEl = document.getElementById('leave-calendar-title');
+        var controlsLabel = document.querySelector('.calendar-controls');
+        var prevButton = document.getElementById('prev-month');
+        var nextButton = document.getElementById('next-month');
+        var todayButton = document.getElementById('today-button');
+        var monthLabel = document.getElementById('month-label');
+        var contentEl = document.getElementById('calendar-content');
+        var scrollEl = document.getElementById('calendar-scroll');
+        var weekdaysEl = document.getElementById('weekdays');
+        var daysEl = document.getElementById('days');
+        var statusEl = document.getElementById('calendar-status');
+
+        document.documentElement.lang = lang === 'my' ? 'ms' : 'en';
+        document.title = t.title + ' · PPS UniSZA';
+        titleEl.textContent = t.title;
+        controlsLabel.setAttribute('aria-label', lang === 'my' ? 'Navigasi kalendar' : 'Calendar navigation');
+        prevButton.setAttribute('aria-label', t.prev);
+        prevButton.title = t.prev;
+        nextButton.setAttribute('aria-label', t.next);
+        nextButton.title = t.next;
+        todayButton.textContent = t.today;
+        daysEl.setAttribute('aria-label', t.gridLabel);
+
+        t.weekdays.forEach(function (name) {
+          var cell = document.createElement('div');
+          cell.className = 'weekday';
+          cell.textContent = name;
+          weekdaysEl.appendChild(cell);
+        });
+
+        function parseIso(value) {
+          if (!value || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
+          var parts = value.slice(0, 10).split('-').map(Number);
+          var date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+          return { y: parts[0], m: parts[1], d: parts[2], dow: date.getUTCDay() };
+        }
+
+        function addMonths(value, delta) {
+          var p = parseIso(value) || parseIso(today) || { y: 2026, m: 1, d: 1 };
+          var d = new Date(Date.UTC(p.y, p.m - 1 + delta, 1));
+          return d.toISOString().slice(0, 10);
+        }
+
+        function monthLabelFor(value) {
+          var p = parseIso(value) || parseIso(today);
+          if (!p) return '';
+          return t.months[p.m - 1] + ' ' + p.y;
+        }
+
+        function el(tag, className, text) {
+          var node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined && text !== null) node.textContent = String(text);
+          return node;
+        }
+
+        function setStatus(message, isError) {
+          statusEl.hidden = false;
+          statusEl.classList.toggle('is-error', !!isError);
+          statusEl.textContent = '';
+          statusEl.appendChild(document.createTextNode(message));
+          if (isError) {
+            var retry = el('button', '', t.retry);
+            retry.type = 'button';
+            retry.addEventListener('click', function () { loadMonth(state.anchor); });
+            statusEl.appendChild(document.createElement('br'));
+            statusEl.appendChild(retry);
+          }
+        }
+
+        function syncControls() {
+          prevButton.disabled = state.loading;
+          nextButton.disabled = state.loading;
+          todayButton.disabled = state.loading;
+          monthLabel.textContent = monthLabelFor(state.anchor);
+          daysEl.classList.toggle('is-loading', state.loading);
+          daysEl.setAttribute('aria-busy', state.loading ? 'true' : 'false');
+        }
+
+        function renderDays() {
+          var data = state.data;
+          var grid = document.getElementById('days');
+          grid.textContent = '';
+          if (!data || !Array.isArray(data.days)) return [];
+
+          var byDate = {};
+          (data.events || []).forEach(function (event) {
+            (event.dates || []).forEach(function (date) {
+              if (!byDate[date]) byDate[date] = [];
+              byDate[date].push(event);
+            });
+          });
+
+          var firstDow = data.days.length ? Number(data.days[0].dayOfWeek) || 0 : 0;
+          var cells = [];
+          var i;
+          for (i = 0; i < firstDow; i++) cells.push(null);
+          data.days.forEach(function (day) { cells.push(day); });
+          while (cells.length % 7 !== 0) cells.push(null);
+
+          cells.forEach(function (day) {
+            if (!day) {
+              var empty = el('div', 'day empty');
+              empty.setAttribute('aria-hidden', 'true');
+              grid.appendChild(empty);
+              return;
+            }
+            var events = byDate[day.date] || [];
+            var cell = el('div', 'day');
+            if (day.weekend) cell.classList.add('weekend');
+            if (day.holiday) cell.classList.add('holiday');
+            if (day.date === data.today || day.date === today) cell.classList.add('today');
+            cell.setAttribute('role', 'gridcell');
+
+            var top = el('div', 'day-top');
+            top.appendChild(el('span', 'day-number', Number(day.date.slice(8, 10))));
+            if (events.length) {
+              var badge = el('span', 'event-count', events.length);
+              badge.title = events.length + ' ' + t.countLabel;
+              top.appendChild(badge);
+            }
+            cell.appendChild(top);
+
+            if (day.holiday) {
+              var holidayName = lang === 'my' ? day.holidayNameMy : day.holidayNameEn;
+              if (holidayName) cell.appendChild(el('span', 'holiday-name', holidayName));
+            }
+
+            if (events.length) {
+              var list = el('div', 'day-events');
+              events.slice(0, 3).forEach(function (event) {
+                var label = lang === 'my' ? event.labelMy : event.labelEn;
+                var shortName = String(event.staffDisplayName || '').split(' ').slice(0, 2).join(' ');
+                var chip = el('span', 'event-chip', shortName + ' · ' + (label || ''));
+                chip.dataset.colour = event.colourToken || 'slate';
+                if (event.pending) chip.classList.add('pending');
+                chip.title = [event.staffDisplayName, label, event.pending ? t.pending : ''].filter(Boolean).join(' · ');
+                list.appendChild(chip);
+              });
+              if (events.length > 3) list.appendChild(el('span', 'more-events', '+' + (events.length - 3)));
+              cell.appendChild(list);
+            }
+            grid.appendChild(cell);
+          });
+          return data;
+        }
+
+        function render() {
+          syncControls();
+          if (state.error) {
+            contentEl.hidden = true;
+            setStatus(state.error, true);
+            return;
+          }
+          if (!state.data) {
+            contentEl.hidden = true;
+            setStatus(t.loading, false);
+            return;
+          }
+          contentEl.hidden = false;
+          statusEl.hidden = true;
+          renderDays();
+        }
+
+        function loadMonth(anchor) {
+          var requestId = ++state.requestId;
+          state.anchor = anchor || today;
+          state.loading = true;
+          state.error = '';
+          render();
+          if (!(window.google && google.script && google.script.run)) {
+            if (requestId !== state.requestId) return;
+            state.loading = false;
+            state.error = t.loadError;
+            render();
+            return;
+          }
+          google.script.run
+            .withSuccessHandler(function (response) {
+              if (requestId !== state.requestId) return;
+              state.loading = false;
+              if (!response || response.success === false || !response.data || !Array.isArray(response.data.days)) {
+                state.data = null;
+                state.error = (response && response.message) || t.loadError;
+                render();
+                return;
+              }
+              state.data = response.data;
+              if (state.data.range && state.data.range.from) state.anchor = state.data.range.from;
+              state.error = '';
+              scrollEl.scrollTop = 0;
+              render();
+            })
+            .withFailureHandler(function (error) {
+              if (requestId !== state.requestId) return;
+              state.loading = false;
+              state.data = null;
+              state.error = (error && error.message) || t.loadError;
+              render();
+            })
+            .getCalendarEvents({ view: 'month', anchorDate: state.anchor });
+        }
+
+        prevButton.addEventListener('click', function () { loadMonth(addMonths(state.anchor, -1)); });
+        nextButton.addEventListener('click', function () { loadMonth(addMonths(state.anchor, 1)); });
+        todayButton.addEventListener('click', function () { loadMonth(today); });
+
+        loadMonth(today);
+      })();
+    </script>
+  </body>
+</html>
