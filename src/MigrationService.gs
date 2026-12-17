@@ -19,6 +19,10 @@ const MIGRATIONS_ = [
   {
     version: '4',
     description: 'Simplify access control to two levels: Admin and Normal User; migrate legacy role values.'
+  },
+  {
+    version: '5',
+    description: 'Provision Normal User access for active staff directory email addresses.'
   }
 ];
 
@@ -243,6 +247,48 @@ function runMigration4_(ss, actorEmail) {
   };
 }
 
+function runMigration5_(ss, actorEmail) {
+  const staffRows = readTable_(ss, 'Staff');
+  const userRows = readTable_(ss, 'Users_Roles');
+  const byEmail = {};
+  userRows.forEach(function (user) { byEmail[clean_(user.email).toLowerCase()] = user; });
+  const now = nowIso_();
+  let created = 0;
+  let linked = 0;
+  staffRows.forEach(function (staff) {
+    if (!isTruthy_(staff.active)) return;
+    const email = clean_(staff.email).toLowerCase();
+    if (!email || !isPlainEmail_(email) || !isInAllowedDomain_(email)) return;
+    const existing = byEmail[email];
+    if (existing) {
+      const patch = {};
+      if (clean_(existing.staff_id) !== clean_(staff.staff_id)) patch.staff_id = clean_(staff.staff_id);
+      if (clean_(existing.unit_id) !== clean_(staff.unit_id)) patch.unit_id = clean_(staff.unit_id);
+      if (Object.keys(patch).length) {
+        patch.updated_at = now;
+        updateTableRow_(ss, 'Users_Roles', existing.__row, patch);
+        linked++;
+      }
+      return;
+    }
+    const userId = newId_('USR');
+    const record = {
+      user_id: userId,
+      email: email,
+      staff_id: clean_(staff.staff_id),
+      role: ROLES_.USER,
+      unit_id: clean_(staff.unit_id),
+      active: 'true',
+      created_at: now,
+      updated_at: now
+    };
+    appendTableRow_(ss, 'Users_Roles', record);
+    byEmail[email] = Object.assign({ __row: null }, record);
+    created++;
+  });
+  return { createdNormalUsers: created, linkedUsers: linked };
+}
+
 function runMigrationsInternal_(ss, actorEmail) {
   ensureTable_(ss, 'Schema_Migrations', TABLE_SCHEMAS_.Schema_Migrations);
   const appliedRows = readTable_(ss, 'Schema_Migrations');
@@ -263,6 +309,7 @@ function runMigrationsInternal_(ss, actorEmail) {
       else if (migration.version === '2') result = runMigration2_(ss, actorEmail);
       else if (migration.version === '3') result = runMigration3_(ss, actorEmail);
       else if (migration.version === '4') result = runMigration4_(ss, actorEmail);
+      else if (migration.version === '5') result = runMigration5_(ss, actorEmail);
       appendTableRow_(ss, 'Schema_Migrations', {
         migration_id: newId_('MIG'),
         migration_version: migration.version,

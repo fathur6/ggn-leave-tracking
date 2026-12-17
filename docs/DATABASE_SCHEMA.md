@@ -97,6 +97,7 @@ Migrations:
 2. Amendment V2 data migration: migrate legacy `application_status` → `approval_status`, derive tracking/notification defaults, original range, cancelled_dates/verification/source/archived/version defaults.
 3. Operational policy: auto-approve incoming e-Cuti notifications/recorded leave; normalise pending/unknown statuses.
 4. Two-level access model: map legacy roles to `ADMIN` and `USER`; require at least one active `ADMIN` when users exist.
+5. Provision `USER` rows for active staff directory email addresses; link existing user rows without changing Admin roles.
 
 ### Cancellation_Registry (tombstones)
 `cancellation_id`, `leave_id`, `staff_id`, `cancelled_dates`, `cancelled_start_date`, `cancelled_end_date`, `original_external_reference`, `source_message_ids`, `source_event_ids`, `application_fingerprint`, `cancelled_at`, `cancelled_by`, `reason`, `status`, `restored_at`, `restored_by`, `restore_reason`

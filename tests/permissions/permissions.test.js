@@ -156,6 +156,62 @@ test('Legacy role labels map to the two-level ADMIN and USER model', () => {
   assert.equal(env.call('createStaff', { fullName: 'X', displayName: 'X' }).errorCode, 'FORBIDDEN');
 });
 
+test('Active staff email receives Normal User access automatically; inactive staff loses access; Admin role unchanged', () => {
+  const env = createScenario();
+  env.as(env.adminEmail);
+  const created = env.call('createStaff', {
+    fullName: 'NEW STAFF EXAMPLE', displayName: 'NEW STAFF', email: 'new.staff@unisza.edu.my',
+    designation: 'Pegawai Tadbir', unitId: env.units[1].unit_id, active: true, reason: 'Auto access test'
+  });
+  assert.equal(created.success, true, created.message);
+  const ss = env.call('openDb_');
+  let users = env.call('readTableObjects_', ss, 'Users_Roles');
+  const newUser = users.find(u => u.email === 'new.staff@unisza.edu.my');
+  assert.ok(newUser, 'normal user account should be provisioned');
+  assert.equal(newUser.role, 'USER');
+  assert.equal(newUser.staff_id, created.data.staffId);
+  assert.equal(newUser.active, 'true');
+  env.as('new.staff@unisza.edu.my');
+  const boot = env.call('getBootstrapData');
+  assert.equal(boot.success, true, boot.message);
+  assert.equal(boot.data.user.role, 'USER');
+  assert.equal(env.call('createLeaveRecord', { staffId: created.data.staffId, leaveTypeCode: 'AL', startDate: env.call('localTodayIso_'), endDate: env.call('localTodayIso_'), approvalStatus: 'APPROVED', sourceType: 'MANUAL' }).errorCode, 'FORBIDDEN');
+
+  env.as(env.adminEmail);
+  const deactivated = env.call('updateStaff', { staffId: created.data.staffId, active: false, employmentStatus: 'INACTIVE', reason: 'Auto access deactivation test' });
+  assert.equal(deactivated.success, true, deactivated.message);
+  env.as('new.staff@unisza.edu.my');
+  assert.equal(env.call('getBootstrapData').errorCode, 'AUTH_UNAUTHORIZED');
+  // Existing Admin account stays Admin.
+  env.as('secretariat@unisza.edu.my');
+  const adminBoot = env.call('getBootstrapData');
+  assert.equal(adminBoot.data.user.role, 'ADMIN');
+});
+
+test('Migration 5 provisions normal user rows for active staff emails', () => {
+  const env = createScenario();
+  const ss = env.call('openDb_');
+  const usersSheet = ss.getSheetByName('Users_Roles');
+  const sampleIndex = usersSheet._data.findIndex(row => row[1] === 'nur.sample@unisza.edu.my');
+  assert.ok(sampleIndex > 0);
+  usersSheet._data.splice(sampleIndex, 1);
+  const result = env.call('runMigration5_', ss, env.adminEmail);
+  assert.equal(result.createdNormalUsers, 1);
+  const users = env.call('readTableObjects_', ss, 'Users_Roles');
+  const secretariat = users.find(u => u.email === 'secretariat@unisza.edu.my');
+  assert.equal(secretariat.role, 'ADMIN');
+  const sample = users.find(u => u.email === 'nur.sample@unisza.edu.my');
+  assert.ok(sample);
+  assert.equal(sample.role, 'USER');
+  assert.equal(sample.staff_id, env.staff.staff4.staffId);
+  assert.equal(sample.active, 'true');
+  env.as('nur.sample@unisza.edu.my');
+  const boot = env.call('getBootstrapData');
+  assert.equal(boot.success, true);
+  assert.equal(boot.data.user.role, 'USER');
+  assert.equal(env.call('createLeaveRecord', { staffId: env.staff.staff4.staffId, leaveTypeCode: 'AL', startDate: env.call('localTodayIso_'), endDate: env.call('localTodayIso_'), approvalStatus: 'APPROVED', sourceType: 'MANUAL' }).errorCode, 'FORBIDDEN');
+});
+
 test('Bootstrap navigation is filtered by role', () => {
   const env = createScenario();
   env.as('staff@unisza.edu.my');

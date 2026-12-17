@@ -164,3 +164,13 @@ Per request, access control was simplified to two levels:
 - Production migration version 4 applied to `Users_Roles`; exactly one active account is `ADMIN` and the remaining active accounts are `USER`. Migration row, audit entry and data revision recorded. No production account identifiers are stored in this repository.
 - Code pushed to Apps Script and production deployment updated to version 19. Deployed UI verified as a Normal User: sidebar shows only view pages, record details drawer has no edit/cancel/restore controls, and footer shows Normal User role.
 - Automated tests expanded to 90 tests, including two-level permission boundaries, legacy role mapping, read-only record access and admin-only leave mutations. `npm test` 90/90 passed; secret scan passed.
+
+
+## 15. Staff directory auto-provisioning for Normal User access — 2026-12-17
+
+Follow-up issue: an active staff member with a valid Staff Directory email could not enter the app because no `Users_Roles` row existed yet.
+- Added `syncNormalUserAccessForStaff_` in `StaffService.gs`: active staff with a valid `@unisza.edu.my` email get a linked `USER` row; staff deactivation disables the linked Normal User account; existing Admin roles are never downgraded; blank-email/inactive staff receive no access.
+- Added migration version 5 to provision linked `USER` rows for all active staff directory emails without changing existing Admin accounts.
+- Applied production migration version 5: 16 new Normal User rows created and 2 existing rows linked; all 18 active staff now have active linked user access; exactly one active Admin account remains. Schema migration row, audit entry and data revision recorded.
+- Code deployed to production version 20 via `clasp push` and deployment update.
+- Tests expanded to 92 (staff auto-provisioning, deactivation lockout, migration 5 provisioning); `npm test` 92/92 passed and secret scan passed.

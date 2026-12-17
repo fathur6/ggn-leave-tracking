@@ -2,7 +2,7 @@
 
 ## Signing in
 
-Open the GGN Leave Tracking web app link provided by PPS. Sign in with your authorised UniSZA Google account. Only accounts explicitly registered and active in `Users_Roles` can enter. External Google accounts and unregistered UniSZA accounts are denied.
+Open the GGN Leave Tracking web app link provided by PPS. Sign in with your authorised UniSZA Google account. Accounts are authorised through active entries in `Users_Roles`; active PPS staff whose Staff Directory record contains an `@unisza.edu.my` email are provisioned automatically as Normal User accounts (deactivating the staff record disables access). External Google accounts and unregistered UniSZA accounts are denied.
 
 Use the **EN | MY** toggle in the header to switch between English and Bahasa Malaysia. The page does not reload and your filters are preserved. Official staff names are not translated.
 

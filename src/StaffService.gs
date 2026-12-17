@@ -141,7 +141,8 @@ function createStaff(payload) {
       };
       appendTableRow_(ss, 'Staff', record);
       createAliasesInternal_(ss, staffId, v.aliases, act.email, true);
-      writeAudit_(ss, act.email, 'CREATE_STAFF', 'Staff', staffId, { fullName: v.fullName, displayName: v.displayName, unitId: v.unitId }, clean_(p.reason) || 'Staff created', requestId);
+      const access = syncNormalUserAccessForStaff_(ss, record);
+      writeAudit_(ss, act.email, 'CREATE_STAFF', 'Staff', staffId, { fullName: v.fullName, displayName: v.displayName, unitId: v.unitId, normalUserAccountId: access ? access.userId : '' }, clean_(p.reason) || 'Staff created', requestId);
       bumpRevision_(ss, act.email);
       return staffRowToApi_(record, indexUnitsById_(ss));
     });
@@ -191,6 +192,7 @@ function updateStaff(payload) {
       };
       updateTableRow_(ss, 'Staff', existing.__row, record);
       if (Array.isArray(p.aliases)) createAliasesInternal_(ss, staffId, p.aliases, act.email, true);
+      syncNormalUserAccessForStaff_(ss, Object.assign({}, existing, record));
       const changed = {};
       Object.keys(record).forEach(function (k) {
         const oldVal = k === 'updated_at' ? '' : (existing[k] === undefined ? '' : String(existing[k]));
@@ -230,6 +232,69 @@ function deactivateStaff(payload) {
       return staffRowToApi_(Object.assign({}, existing, { active: 'false', employment_status: 'INACTIVE', effective_end_date: endDate }), indexUnitsById_(ss));
     });
   });
+}
+
+/**
+ * Keep the explicit Users_Roles allowlist aligned with active Staff Directory
+ * email addresses. Active staff receive Normal User access; existing accounts
+ * (including Admin accounts) keep their role. Inactive/blank-email staff are
+ * not granted access; linked Normal User accounts are disabled on deactivation.
+ */
+function syncNormalUserAccessForStaff_(ss, staffRecord) {
+  const staffId = clean_(staffRecord.staff_id);
+  if (!staffId) return null;
+  const users = readTable_(ss, 'Users_Roles');
+  const email = clean_(staffRecord.email).toLowerCase();
+  const validEmail = !!email && isPlainEmail_(email) && isInAllowedDomain_(email);
+  const active = isTruthy_(staffRecord.active) && validEmail;
+  const linked = users.find(function (user) {
+    return clean_(user.staff_id) === staffId && normaliseStoredRole_(user.role) === ROLES_.USER;
+  });
+  const now = nowIso_();
+  if (!active) {
+    if (linked && isTruthy_(linked.active)) {
+      updateTableRow_(ss, 'Users_Roles', linked.__row, { active: 'false', updated_at: now });
+      return { userId: linked.user_id, created: false, updated: true };
+    }
+    return null;
+  }
+  const byEmail = users.find(function (user) { return clean_(user.email).toLowerCase() === email; });
+  if (byEmail) {
+    if (clean_(byEmail.staff_id) && clean_(byEmail.staff_id) !== staffId) {
+      return { userId: byEmail.user_id, created: false, updated: false };
+    }
+    const patch = {};
+    if (clean_(byEmail.staff_id) !== staffId) patch.staff_id = staffId;
+    if (clean_(byEmail.unit_id) !== clean_(staffRecord.unit_id)) patch.unit_id = clean_(staffRecord.unit_id);
+    if (Object.keys(patch).length) {
+      patch.updated_at = now;
+      updateTableRow_(ss, 'Users_Roles', byEmail.__row, patch);
+      return { userId: byEmail.user_id, created: false, updated: true };
+    }
+    return { userId: byEmail.user_id, created: false, updated: false };
+  }
+  if (linked) {
+    updateTableRow_(ss, 'Users_Roles', linked.__row, {
+      email: email,
+      staff_id: staffId,
+      unit_id: clean_(staffRecord.unit_id),
+      active: 'true',
+      updated_at: now
+    });
+    return { userId: linked.user_id, created: false, updated: true };
+  }
+  const userId = newId_('USR');
+  appendTableRow_(ss, 'Users_Roles', {
+    user_id: userId,
+    email: email,
+    staff_id: staffId,
+    role: ROLES_.USER,
+    unit_id: clean_(staffRecord.unit_id),
+    active: 'true',
+    created_at: now,
+    updated_at: now
+  });
+  return { userId: userId, created: true, updated: false };
 }
 
 function createAliasesInternal_(ss, staffId, aliasNames, actorEmail, verified) {
