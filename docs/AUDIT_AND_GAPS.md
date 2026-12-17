@@ -174,3 +174,8 @@ Follow-up issue: an active staff member with a valid Staff Directory email could
 - Applied production migration version 5: 16 new Normal User rows created and 2 existing rows linked; all 18 active staff now have active linked user access; exactly one active Admin account remains. Schema migration row, audit entry and data revision recorded.
 - Code deployed to production version 20 via `clasp push` and deployment update.
 - Tests expanded to 92 (staff auto-provisioning, deactivation lockout, migration 5 provisioning); `npm test` 92/92 passed and secret scan passed.
+
+
+## 16. Role assignment adjustment — two Admins, all other users Normal User — 2026-12-17
+
+Per principal direction, the second designated owner account was promoted from Normal User to Admin in production `Users_Roles`. The authorised Admin accounts are now the designated leave admin and the designated owner account; all remaining active accounts (19 active users total) are `USER` (Normal User). Production audit entry `UPDATE_USER_ROLE` and data revision increment recorded. No code or deployment change was required.
