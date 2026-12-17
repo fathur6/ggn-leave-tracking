@@ -45,7 +45,7 @@ function makeActor_(email, role, extra) {
 }
 
 function makeBootstrapActor_(email) {
-  return makeActor_(email, ROLES_.SUPER_ADMIN, { bootstrap: true });
+  return makeActor_(email, ROLES_.ADMIN, { bootstrap: true });
 }
 
 /**
@@ -84,7 +84,7 @@ function getActor_(options) {
   if (!isTruthy_(row.active)) {
     throw appError_('AUTH_UNAUTHORIZED', 'Account is inactive in GGN Leave Tracking.');
   }
-  const role = clean_(row.role);
+  const role = normaliseStoredRole_(row.role);
   if (!ROLE_PERMISSIONS_[role]) {
     throw appError_('AUTH_UNAUTHORIZED', 'Account role is not recognised.');
   }
@@ -188,8 +188,9 @@ function resolvePageAccess_() {
   if (!row || !isTruthy_(row.active)) {
     return { ok: false, reason: 'unauthorized', email: email, message: 'Account ' + email + ' is not an active authorised user of GGN Leave Tracking. Contact a PPS administrator.' };
   }
-  if (!ROLE_PERMISSIONS_[clean_(row.role)]) {
+  const role = normaliseStoredRole_(row.role);
+  if (!ROLE_PERMISSIONS_[role]) {
     return { ok: false, reason: 'unauthorized', email: email, message: 'Account role is not recognised. Contact a PPS administrator.' };
   }
-  return { ok: true, email: email, initialized: true, role: clean_(row.role) };
+  return { ok: true, email: email, initialized: true, role: role };
 }

@@ -8,15 +8,15 @@
 |---|---|---|---|
 | Date/time & working-day tests | `tests/dates/dates.test.js` | 12 | ✅ 12 passed |
 | Parser tests | `tests/parser/parser.test.js` | 24 | ✅ 24 passed |
-| Reconciliation, cancellation & sync tests | `tests/reconciliation/reconciliation.test.js` | 26 | ✅ 26 passed |
-| Security/permissions/privacy tests | `tests/permissions/permissions.test.js` | 16 | ✅ 16 passed |
+| Reconciliation, cancellation & sync tests | `tests/reconciliation/reconciliation.test.js` | 25 | ✅ 25 passed |
+| Security/permissions/privacy tests | `tests/permissions/permissions.test.js` | 18 | ✅ 18 passed |
 | Integration workflow & migration tests | `tests/integration/workflow.test.js` | 11 | ✅ 11 passed |
-| **Total** | `npm test` (`node --test tests/*/*.test.js`) | **89** | **✅ 89 passed, 0 failed** |
+| **Total** | `npm test` (`node --test tests/*/*.test.js`) | **90** | **✅ 90 passed, 0 failed** |
 
 Additional static checks executed:
 - `node --check` equivalent syntax validation on every `src/*.gs` file — passed.
 - Babel standalone (React preset) transform of `src/Components.html` and `src/App.html` script blocks — passed.
-- `Translations.html` parsed and dictionary key parity verified: 639 EN keys, 639 MY keys, 0 missing in either direction.
+- `Translations.html` parsed and dictionary key parity verified: 636 EN keys, 636 MY keys, 0 missing in either direction.
 - `npm run scan:secrets` — passed (see below).
 
 > Live Apps Script execution, Gmail API calls, trigger execution and browser/UI interaction tests were **not** run against Google production services because the Apps Script project has not been authorised/deployed and Script Properties are not configured. These remain pending approval checkpoints in DEPLOYMENT.md. No claim of production deployment or live Gmail testing is made.
@@ -32,11 +32,11 @@ Dec→Jan transitions; leap-year valid/invalid dates (29 Feb, 31 Feb, 31 Apr); f
 ### Reconciliation, cancellation & sync tests (24)
 Information-only creates ACTIVE record automatically (no routine review; correct leave date ≠ received date); repeated message processing no duplicates; same Gmail thread distinct messages processed independently; application→approval updates same leave preserving history; approval before application not downgraded; pending after approval ignored; info-only after pending preserves status; info-only→approval updates; forwarded & direct copies deduplicated (one visible record, both events retained); identical-subject second application far apart → review; overlapping range → review; conflicting terminal statuses → review unchanged; manual override not overwritten (`MANUAL_AUTOMATIC_CONFLICT`); cancellation tombstone blocks original reprocessing/copy/late approval; new application after cancellation tracked separately; partial cancellation preserves unaffected dates and blocks restoration of cancelled date while later approval updates status; restore requires confirmation/reason, audited, tombstone RESTORED; full Gmail pipeline sync create/update/skip duplicates; unexpected sender & manual forward → review not auto-import; unknown staff & invalid date → review; single trigger install/replacement/interval validation/permission; sync status freshness & no fabricated exact trigger minute; partial-write recovery completes missing event without duplicate; script lock prevents concurrent sync.
 
-### Security/permissions/privacy tests (16)
-Unauthenticated access denied (no anonymous fallback); unauthorised institutional user; external account; disabled account; missing active-user identity; staff forbidden from admin actions/privileged direct calls; management read-only boundaries; secretariat boundaries; bootstrap nav filtered by role; medical/sensitive masking across whiteboard/calendar/timeline for staff & management; office display masking even for secretariat; staff cannot open others' full details and sees own records only; spreadsheet formula injection neutralised; malicious HTML email sanitised (no script stored); cross-user cache safety (no sensitive leak); report/ICS role privacy (staff forbidden reports, management masked, ICS masked, secretariat full category but no restricted note in report); integration summary requires auth, no medical details, no anonymous endpoint; review resolution requires reason, records manual verification, creates verified alias.
+### Security/permissions/privacy tests (18)
+Two-level roles `ADMIN`/`USER`; normal user can view permitted views/reports read-only but receives `FORBIDDEN` for leave create/update/cancel/restore and all admin operations; admin can manage leaves/users/settings/migrations; legacy role labels map to two-level model (legacy `SUPER_ADMIN` becomes read-only `USER`, `LEAVE_SECRETARIAT` becomes `ADMIN`); unauthenticated access denied; unauthorised institutional user/external/disabled/missing identity denied; bootstrap nav filtered by role; medical/sensitive masking across whiteboard/calendar/timeline for normal users; office display masking even for admin; normal user can view other staff records read-only with edit/cancel disabled; spreadsheet formula injection neutralised; malicious HTML email sanitised; cross-user cache safety; report/ICS role privacy (normal user report/ICS masked, admin full category but no restricted note in report); integration summary auth/privacy; review resolution requires reason, records manual verification, creates verified alias.
 
 ### Integration workflow & migration tests (10)
-Whiteboard shows all active staff including no-record staff; dashboard unique-staff KPI counting & coverage formula; unit coverage threshold distinguishes confirmed vs projected shortage; manual CRUD validation/partial day/concurrency/reason/audit; ICS stable UIDs/privacy; all 8 reports generate with recorded-data disclaimer; office display privacy for DISPLAY_MODE; preview sync dry run writes nothing; legacy `application_status` migration non-destructive/idempotent; whiteboard migration wizard requires December/January reference years, parses handwritten dates/ranges, never invents approval status, rejects invalid dates, skips duplicates, compares existing notifications.
+Whiteboard shows all active staff including no-record staff; dashboard unique-staff KPI counting & coverage formula; unit coverage threshold distinguishes confirmed vs projected shortage; manual CRUD validation/partial day/concurrency/reason/audit; ICS stable UIDs/privacy; all 8 reports generate with recorded-data disclaimer; office display privacy; preview sync dry run writes nothing; legacy `application_status` migration non-destructive/idempotent (including migration v4 role model); whiteboard migration wizard requires December/January reference years, parses handwritten dates/ranges, never invents approval status, rejects invalid dates, skips duplicates, compares existing notifications.
 
 ## Test environment approach
 

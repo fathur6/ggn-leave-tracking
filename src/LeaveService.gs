@@ -56,10 +56,6 @@ function listLeaveRecords(filters) {
     const ctx = buildViewContext_(ss, act);
     const f = filters || {};
     let rows = readTable_(ss, 'Leave_Records');
-    if (act.role === ROLES_.STAFF) {
-      if (!act.staffId) return { items: [], page: 1, pageSize: Number(f.pageSize) || 25, total: 0, totalPages: 1 };
-      rows = rows.filter(function (r) { return clean_(r.staff_id) === clean_(act.staffId); });
-    }
     const includeCancelled = !!f.includeCancelled || cleanUpper_(f.trackingStatus) === 'CANCELLED';
     if (!f.includeArchived) rows = rows.filter(function (r) { return !isTruthy_(r.archived); });
     if (!includeCancelled && !f.trackingStatus) rows = rows.filter(function (r) { return cleanUpper_(r.tracking_status) !== 'CANCELLED'; });
@@ -113,9 +109,6 @@ function getLeaveRecordDetails(leaveId) {
     const rows = readTable_(ss, 'Leave_Records');
     const row = findRowObjectById_(rows, 'leave_id', leaveId);
     if (!row) throw appError_('NOT_FOUND', 'Leave record not found.');
-    if (act.role === ROLES_.STAFF && clean_(row.staff_id) !== clean_(act.staffId)) {
-      throw appError_('FORBIDDEN', 'Staff users may only open their own leave record details.');
-    }
     const ctx = buildViewContext_(ss, act);
     ctx.effectiveDatesCache[clean_(row.leave_id)] = getRecordActiveDates_(row);
     const record = serialiseLeaveForView_(row, ctx);

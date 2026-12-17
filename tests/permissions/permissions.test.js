@@ -12,7 +12,7 @@ test('Calendar embed uses the existing page access and calendar permission', () 
 
   env.as('display@unisza.edu.my');
   const displayAccess = env.call('resolvePageAccess_');
-  assert.equal(env.call('canAccessCalendarEmbed_', displayAccess), false);
+  assert.equal(env.call('canAccessCalendarEmbed_', displayAccess), true);
   assert.ok(env.call('doGet', { parameter: { embed: 'calendar' } }).getContent());
 
   env.as('external@gmail.com');
@@ -71,22 +71,33 @@ test('Missing active-user identity is denied even though execution account exist
   assert.equal(r.errorCode, 'AUTH_NO_SESSION');
 });
 
-test('Staff cannot perform administrative actions or invoke privileged server functions directly', () => {
+test('Normal user can view all permitted views but cannot mutate leaves or administer the system', () => {
   const env = createScenario();
+  const today = env.call('localTodayIso_');
+  env.as('secretariat@unisza.edu.my');
+  const created = env.call('createLeaveRecord', { staffId: env.staff.staff1.staffId, leaveTypeCode: 'AL', startDate: today, endDate: today, approvalStatus: 'APPROVED', sourceType: 'MANUAL', verificationStatus: 'MANUALLY_VERIFIED' });
+  assert.equal(created.success, true, created.message);
+
   env.as('staff@unisza.edu.my');
+  // Read-only views remain available.
+  [['getDashboardSummary', {}], ['getWhiteboardData', {}], ['getTimelineData', {}], ['getCalendarEvents', {}], ['listStaff', {}], ['listLeaveRecords', {}], ['generateReport', { reportType: 'monthly_staff_movement_summary' }]].forEach(([fn, arg]) => {
+    const res = env.call(fn, arg);
+    assert.equal(res.success, true, fn + ' should be readable by normal user: ' + res.message);
+  });
   const attempts = [
+    ['createLeaveRecord', { staffId: env.staff.staff2.staffId, leaveTypeCode: 'AL', startDate: today, endDate: today, approvalStatus: 'APPROVED', sourceType: 'MANUAL' }],
+    ['updateLeaveRecord', { leaveId: created.data.leaveId, expectedVersion: 1, startDate: today, reason: 'test' }],
+    ['cancelLeaveRecord', { leaveId: created.data.leaveId, expectedVersion: 1, scope: 'ENTIRE' }],
+    ['restoreCancelledLeave', { leaveId: created.data.leaveId, reason: 'test', confirm: true }],
     ['createStaff', { fullName: 'X Y', displayName: 'X' }],
     ['updateSettings', { settings: { default_language: 'en' } }],
-    ['cancelLeaveRecord', { leaveId: 'LV-x', expectedVersion: 1, scope: 'ENTIRE' }],
-    ['restoreCancelledLeave', { leaveId: 'LV-x', reason: 'test', confirm: true }],
     ['installSyncTrigger', { intervalMinutes: 5 }],
     ['listReviewItems', { status: 'OPEN' }],
-    ['generateReport', { reportType: 'monthly_staff_movement_summary' }],
     ['getSyncStatus', {}],
     ['getSettings', {}],
     ['listAuditLog', {}],
     ['listCancelledRecords', {}],
-    ['saveUserRole', { email: 'new@unisza.edu.my', role: 'SUPER_ADMIN' }],
+    ['saveUserRole', { email: 'new@unisza.edu.my', role: 'USER' }],
     ['runMigrations', {}]
   ];
   attempts.forEach(([fn, arg]) => {
@@ -96,7 +107,7 @@ test('Staff cannot perform administrative actions or invoke privileged server fu
   });
 });
 
-test('Management can view dashboard but cannot manage settings, staff, sync or audit', () => {
+test('Normal user can view dashboard and reports but cannot administer the system', () => {
   const env = createScenario();
   env.as('manager@unisza.edu.my');
   assert.equal(env.call('getDashboardSummary', {}).success, true);
@@ -108,15 +119,41 @@ test('Management can view dashboard but cannot manage settings, staff, sync or a
   assert.equal(env.call('listReviewItems', {}).errorCode, 'FORBIDDEN');
 });
 
-test('Secretariat cannot manage users/settings/migrations', () => {
+test('Admin can manage leaves, users, settings and migrations; normal user cannot', () => {
   const env = createScenario();
   env.as('secretariat@unisza.edu.my');
   assert.equal(env.call('listReviewItems', {}).success, true);
   assert.equal(env.call('getSyncStatus').success, true);
+  assert.equal(env.call('getSettings', {}).success, true);
+  assert.equal(env.call('updateSettings', { settings: { default_language: 'my' }, reason: 'role test' }).success, true);
+  assert.equal(env.call('saveUserRole', { email: 'newuser@unisza.edu.my', role: 'USER', reason: 'role test' }).success, true);
+  assert.equal(env.call('runMigrations', {}).success, true);
+  env.as('staff@unisza.edu.my');
   assert.equal(env.call('getSettings', {}).errorCode, 'FORBIDDEN');
-  assert.equal(env.call('saveUserRole', { email: 'x@unisza.edu.my', role: 'STAFF' }).errorCode, 'FORBIDDEN');
+  assert.equal(env.call('saveUserRole', { email: 'x@unisza.edu.my', role: 'USER' }).errorCode, 'FORBIDDEN');
   assert.equal(env.call('updateSettings', { settings: { default_language: 'my' } }).errorCode, 'FORBIDDEN');
   assert.equal(env.call('runMigrations', {}).errorCode, 'FORBIDDEN');
+});
+
+test('Legacy role labels map to the two-level ADMIN and USER model', () => {
+  const env = createScenario();
+  assert.equal(env.call('normaliseStoredRole_', 'LEAVE_SECRETARIAT'), 'ADMIN');
+  assert.equal(env.call('normaliseStoredRole_', 'SUPER_ADMIN'), 'USER');
+  assert.equal(env.call('normaliseStoredRole_', 'MANAGEMENT'), 'USER');
+  assert.equal(env.call('normaliseStoredRole_', 'STAFF'), 'USER');
+  assert.equal(env.call('normaliseStoredRole_', 'DISPLAY_MODE'), 'USER');
+  assert.equal(env.call('normaliseStoredRole_', 'ADMIN'), 'ADMIN');
+  assert.equal(env.call('normaliseStoredRole_', 'USER'), 'USER');
+  // A legacy LEAVE_SECRETARIAT row is treated as ADMIN; a legacy SUPER_ADMIN row is read-only USER.
+  const ss = env.call('openDb_');
+  const users = env.call('readTable_', ss, 'Users_Roles');
+  const staffUser = users.find(u => u.email === 'staff@unisza.edu.my');
+  env.call('updateTableRow_', ss, 'Users_Roles', staffUser.__row, { role: 'SUPER_ADMIN' });
+  env.as('staff@unisza.edu.my');
+  const boot = env.call('getBootstrapData');
+  assert.equal(boot.success, true);
+  assert.equal(boot.data.user.role, 'USER');
+  assert.equal(env.call('createStaff', { fullName: 'X', displayName: 'X' }).errorCode, 'FORBIDDEN');
 });
 
 test('Bootstrap navigation is filtered by role', () => {
@@ -124,26 +161,21 @@ test('Bootstrap navigation is filtered by role', () => {
   env.as('staff@unisza.edu.my');
   const staffBoot = env.call('getBootstrapData');
   assert.equal(staffBoot.success, true);
+  assert.equal(staffBoot.data.user.role, 'USER');
   const staffKeys = staffBoot.data.nav.map(n => n.key).sort();
-  assert.ok(staffKeys.includes('whiteboard'));
-  assert.ok(staffKeys.includes('calendar'));
-  assert.ok(!staffKeys.includes('settings'));
-  assert.ok(!staffKeys.includes('sync'));
-  assert.ok(!staffKeys.includes('staff'));
-  assert.ok(!staffKeys.includes('reports'));
+  ['overview', 'whiteboard', 'timeline', 'calendar', 'records', 'staff', 'reports'].forEach(k => assert.ok(staffKeys.includes(k), 'normal user should see ' + k));
+  ['cancelled', 'sync', 'review', 'audit', 'settings'].forEach(k => assert.ok(!staffKeys.includes(k), 'normal user should not see ' + k));
 
   env.as('display@unisza.edu.my');
   const displayBoot = env.call('getBootstrapData');
-  const displayKeys = displayBoot.data.nav.map(n => n.key);
-  assert.deepEqual(Array.from(displayKeys), ['whiteboard']);
-  assert.equal(env.call('getDashboardSummary', {}).errorCode, 'FORBIDDEN');
+  assert.equal(displayBoot.data.user.role, 'USER');
+  assert.equal(env.call('getDashboardSummary', {}).success, true);
 
   env.as('secretariat@unisza.edu.my');
   const secBoot = env.call('getBootstrapData');
+  assert.equal(secBoot.data.user.role, 'ADMIN');
   const secKeys = secBoot.data.nav.map(n => n.key);
-  assert.ok(secKeys.includes('review'));
-  assert.ok(secKeys.includes('sync'));
-  assert.ok(!secKeys.includes('settings'));
+  ['review', 'sync', 'settings', 'audit', 'cancelled'].forEach(k => assert.ok(secKeys.includes(k), 'admin should see ' + k));
 });
 
 test('Medical/sensitive leave is privacy-filtered on whiteboard, calendar and timeline for general roles', () => {
@@ -214,7 +246,7 @@ test('Medical/sensitive leave is privacy-filtered on whiteboard, calendar and ti
   assert.equal(dRow.cells.medical[0].masked, true);
 });
 
-test('Staff cannot open another staff member\'s full record details; staff can view own records list only', () => {
+test('Normal user can view other staff leave records read-only; edit and cancel actions are disabled', () => {
   const env = createScenario();
   const today = env.call('localTodayIso_');
   env.as('secretariat@unisza.edu.my');
@@ -227,15 +259,17 @@ test('Staff cannot open another staff member\'s full record details; staff can v
     approvalStatus: 'APPROVED', sourceType: 'MANUAL', verificationStatus: 'MANUALLY_VERIFIED'
   });
   env.as('staff@unisza.edu.my');
-  const denied = env.call('getLeaveRecordDetails', forOther.data.leaveId);
-  assert.equal(denied.success, false);
-  assert.equal(denied.errorCode, 'FORBIDDEN');
+  const details = env.call('getLeaveRecordDetails', forOther.data.leaveId);
+  assert.equal(details.success, true, details.message);
+  assert.equal(details.data.allowedActions.canEdit, false);
+  assert.equal(details.data.allowedActions.canCancel, false);
+  assert.equal(details.data.allowedActions.canRestore, false);
   const own = env.call('getLeaveRecordDetails', forSelf.data.leaveId);
   assert.equal(own.success, true);
+  assert.equal(own.data.allowedActions.canEdit, false);
   const list = env.call('listLeaveRecords', { includeCancelled: true });
   assert.equal(list.success, true);
-  assert.equal(list.data.items.length, 1);
-  assert.equal(list.data.items[0].staffId, env.staff.staff2.staffId);
+  assert.equal(list.data.items.length, 2);
 });
 
 test('Spreadsheet formula injection is neutralised when writing text cells', () => {
@@ -309,11 +343,13 @@ test('Report and ICS exports respect role permissions and privacy', () => {
   });
   assert.equal(created.success, true);
 
-  // Staff cannot generate reports
+  // Normal user can generate reports but sensitive category and note remain masked.
   env.as('staff@unisza.edu.my');
-  const forbidden = env.call('generateReport', { reportType: 'monthly_staff_movement_summary' });
-  assert.equal(forbidden.success, false);
-  assert.equal(forbidden.errorCode, 'FORBIDDEN');
+  const userReport = env.call('generateReport', { reportType: 'monthly_staff_movement_summary' });
+  assert.equal(userReport.success, true, userReport.message);
+  const userReportText = JSON.stringify(userReport.data);
+  assert.ok(!userReportText.includes('Medical Leave'));
+  assert.ok(!userReportText.includes('SECRET-REPORT-NOTE'));
 
   // Management report masks sensitive category and note
   env.as('manager@unisza.edu.my');
@@ -323,7 +359,7 @@ test('Report and ICS exports respect role permissions and privacy', () => {
   assert.ok(!mgrText.includes('Medical Leave'));
   assert.ok(!mgrText.includes('SECRET-REPORT-NOTE'));
 
-  // Staff ICS export masks sensitive event summary
+  // Normal user ICS export masks sensitive event summary
   env.as('staff@unisza.edu.my');
   const ics = env.call('exportCalendarICS', { anchorDate: today });
   assert.equal(ics.success, true);
@@ -332,7 +368,7 @@ test('Report and ICS exports respect role permissions and privacy', () => {
   assert.ok(!ics.data.content.includes('SECRET-REPORT-NOTE'));
   assert.ok(ics.data.content.includes('Unavailable'));
 
-  // Secretariat sees full category in report
+  // Admin sees full category in report
   env.as('secretariat@unisza.edu.my');
   const secReport = env.call('generateReport', { reportType: 'monthly_staff_movement_summary', month: today.slice(0, 7) });
   assert.ok(JSON.stringify(secReport.data).includes('Medical Leave'));
@@ -345,9 +381,9 @@ test('Integration summary requires authentication, exposes no medical details an
   env.as('');
   assert.equal(env.call('getIntegrationSummary').success, false);
   env.as('staff@unisza.edu.my');
-  assert.equal(env.call('getIntegrationSummary').errorCode, 'FORBIDDEN');
+  assert.equal(env.call('getIntegrationSummary').success, true);
   env.as('display@unisza.edu.my');
-  assert.equal(env.call('getIntegrationSummary').errorCode, 'FORBIDDEN');
+  assert.equal(env.call('getIntegrationSummary').success, true);
   env.as('manager@unisza.edu.my');
   const res = env.call('getIntegrationSummary');
   assert.equal(res.success, true, res.message);

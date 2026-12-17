@@ -2021,7 +2021,7 @@
       setModal({ mode: item ? 'edit' : 'add', type: 'leaveType', item: item }); setModalError('');
     }
     function openUser(item) {
-      setForm(item ? { userId: item.userId, email: item.email, role: item.role, staffId: item.staffId || '', unitId: item.unitId || '', active: item.active, reason: '' } : { email: '', role: 'STAFF', staffId: '', unitId: '', active: true, reason: '' });
+      setForm(item ? { userId: item.userId, email: item.email, role: item.role, staffId: item.staffId || '', unitId: item.unitId || '', active: item.active, reason: '' } : { email: '', role: 'USER', staffId: '', unitId: '', active: true, reason: '' });
       setModal({ mode: item ? 'edit' : 'add', type: 'user', item: item }); setModalError('');
     }
     function openHoliday(item) {
@@ -2139,7 +2139,7 @@
         {tab === 'users' ? (
           <Card className="p-4 sm:p-5">
             <SectionTitle title={t('settings.tabs.users')} subtitle={t('settings.users.superAdminGuard')} actions={<Button icon="plus" onClick={function () { openUser(null); }}>{t('settings.users.add')}</Button>} />
-            <div className="overflow-x-auto scroll-thin"><table className="min-w-full text-xs"><thead className="bg-slate-50 text-left text-[10px] uppercase text-slate-500"><tr><th className="px-2.5 py-2">{t('settings.users.email')}</th><th className="px-2.5 py-2">{t('settings.users.role')}</th><th className="px-2.5 py-2">{t('common.status')}</th><th className="px-2.5 py-2 text-right">{t('common.actions')}</th></tr></thead><tbody>{data.users.map(function (u) { return <tr key={u.userId} className="border-t border-slate-100"><td className="px-2.5 py-2 break-all font-semibold">{u.email}</td><td className="px-2.5 py-2"><Badge colourToken={u.role === 'SUPER_ADMIN' ? 'cobalt' : u.role === 'LEAVE_SECRETARIAT' ? 'amber' : 'slate'}>{G.roleLabel(u.role, lang)}</Badge></td><td className="px-2.5 py-2"><Badge colourToken={u.active ? 'mint' : 'slate'}>{u.active ? t('staff.active') : t('common.no')}</Badge></td><td className="px-2.5 py-2 text-right"><Button variant="ghost" size="sm" icon="edit" onClick={function () { openUser(u); }}>{t('common.edit')}</Button></td></tr>; })}</tbody></table></div>
+            <div className="overflow-x-auto scroll-thin"><table className="min-w-full text-xs"><thead className="bg-slate-50 text-left text-[10px] uppercase text-slate-500"><tr><th className="px-2.5 py-2">{t('settings.users.email')}</th><th className="px-2.5 py-2">{t('settings.users.role')}</th><th className="px-2.5 py-2">{t('common.status')}</th><th className="px-2.5 py-2 text-right">{t('common.actions')}</th></tr></thead><tbody>{data.users.map(function (u) { return <tr key={u.userId} className="border-t border-slate-100"><td className="px-2.5 py-2 break-all font-semibold">{u.email}</td><td className="px-2.5 py-2"><Badge colourToken={u.role === 'ADMIN' ? 'cobalt' : 'slate'}>{G.roleLabel(u.role, lang)}</Badge></td><td className="px-2.5 py-2"><Badge colourToken={u.active ? 'mint' : 'slate'}>{u.active ? t('staff.active') : t('common.no')}</Badge></td><td className="px-2.5 py-2 text-right"><Button variant="ghost" size="sm" icon="edit" onClick={function () { openUser(u); }}>{t('common.edit')}</Button></td></tr>; })}</tbody></table></div>
           </Card>
         ) : null}
         {tab === 'holidays' ? (
@@ -2251,7 +2251,7 @@
               <form onSubmit={saveUser} className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label={t('settings.users.email')} required><TextInput type="email" value={form.email || ''} onChange={function (e) { setForm(function (f) { return Object.assign({}, f, { email: e.target.value }); }); }} /></Field>
-                  <Field label={t('settings.users.role')} required><Select value={form.role || 'STAFF'} onChange={function (e) { setForm(function (f) { return Object.assign({}, f, { role: e.target.value }); }); }}>{Object.keys(data.roleLabels).map(function (r) { return <option key={r} value={r}>{G.roleLabel(r, lang)}</option>; })}</Select></Field>
+                  <Field label={t('settings.users.role')} required><Select value={form.role || 'USER'} onChange={function (e) { setForm(function (f) { return Object.assign({}, f, { role: e.target.value }); }); }}>{Object.keys(data.roleLabels).map(function (r) { return <option key={r} value={r}>{G.roleLabel(r, lang)}</option>; })}</Select></Field>
                   <Field label={t('settings.users.staffLink')}><Select value={form.staffId || ''} onChange={function (e) { setForm(function (f) { return Object.assign({}, f, { staffId: e.target.value }); }); }}><option value="">{t('common.none')}</option>{staff.map(function (s) { return <option key={s.staffId} value={s.staffId}>{s.displayName}</option>; })}</Select></Field>
                   <Field label={t('settings.users.unitLink')}><Select value={form.unitId || ''} onChange={function (e) { setForm(function (f) { return Object.assign({}, f, { unitId: e.target.value }); }); }}><option value="">{t('common.none')}</option>{data.units.map(function (u) { return <option key={u.unit_id} value={u.unit_id}>{lang === 'my' ? u.unit_name_my : u.unit_name_en}</option>; })}</Select></Field>
                 </div>

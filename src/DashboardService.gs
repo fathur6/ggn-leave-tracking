@@ -51,9 +51,8 @@ function serialiseLeaveForView_(record, ctx) {
   const code = lt ? lt.code : (cleanUpper_(record.leave_type_code) || 'UNKNOWN');
   const displayMode = !!ctx.displayMode;
   const actor = ctx.actor;
-  const ownRecord = actor && actor.role === ROLES_.STAFF && clean_(actor.staffId) && clean_(actor.staffId) === clean_(record.staff_id);
   const sensitive = !!(lt && lt.is_sensitive);
-  const masked = sensitive && (!canSeeSensitive_(actor, displayMode) && !ownRecord || displayMode);
+  const masked = sensitive && (displayMode || !canSeeSensitive_(actor, displayMode));
   const staffRow = ctx.staffById[clean_(record.staff_id)] || null;
   const unitId = staffRow ? clean_(staffRow.unit_id) : '';
   const unit = ctx.unitById[unitId] || null;
@@ -608,7 +607,7 @@ function getWhiteboardData(filters) {
   return apiResponse_({ permission: PERMISSIONS_.VIEW_WHITEBOARD }, function (actor) {
     const ss = openDb_();
     const f = filters || {};
-    const displayMode = !!f.displayMode || actor.role === ROLES_.DISPLAY_MODE;
+    const displayMode = !!f.displayMode;
     const range = resolveViewRange_(f);
     const ctx = loadDashboardContext_(ss, actor, { displayMode: displayMode });
     const viewCtx = Object.assign({}, ctx, { today: ctx.today });
@@ -742,7 +741,7 @@ function getTimelineData(filters) {
   return apiResponse_({ permission: PERMISSIONS_.VIEW_TIMELINE }, function (actor) {
     const ss = openDb_();
     const f = filters || {};
-    const displayMode = !!f.displayMode || actor.role === ROLES_.DISPLAY_MODE;
+    const displayMode = !!f.displayMode;
     const ctx = loadDashboardContext_(ss, actor, { displayMode: displayMode });
     const viewCtx = Object.assign({}, ctx, { today: ctx.today });
     let range;
@@ -893,7 +892,7 @@ function getCalendarEvents(filters) {
   return apiResponse_({ permission: PERMISSIONS_.VIEW_CALENDAR }, function (actor) {
     const ss = openDb_();
     const f = filters || {};
-    const displayMode = !!f.displayMode || actor.role === ROLES_.DISPLAY_MODE;
+    const displayMode = !!f.displayMode;
     const ctx = loadDashboardContext_(ss, actor, { displayMode: displayMode });
     let range;
     const view = clean_(f.view || 'month').toLowerCase();
@@ -949,7 +948,7 @@ function exportCalendarICS(filters) {
   return apiResponse_({ permission: PERMISSIONS_.VIEW_CALENDAR }, function (actor) {
     const ss = openDb_();
     const f = filters || {};
-    const displayMode = !!f.displayMode || actor.role === ROLES_.DISPLAY_MODE;
+    const displayMode = !!f.displayMode;
     const ctx = loadDashboardContext_(ss, actor, { displayMode: displayMode });
     let range;
     const view = clean_(f.view || 'month').toLowerCase();

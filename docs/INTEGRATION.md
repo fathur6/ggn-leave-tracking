@@ -4,7 +4,7 @@
 
 Implemented callable: `getIntegrationSummary()` in `src/IntegrationService.gs`.
 
-- **Authentication:** requires active authorised user with `VIEW_MANAGEMENT_REPORTS` (roles `MANAGEMENT`, `LEAVE_SECRETARIAT`, `SUPER_ADMIN`). Unauthenticated/wrong-domain/unregistered/STAFF/DISPLAY_MODE receive the standard error envelope (`success:false`, `errorCode`), no data.
+- **Authentication:** requires active authorised user with `VIEW_MANAGEMENT_REPORTS` (both `ADMIN` and `USER` roles). Unauthenticated/wrong-domain/unregistered/inactive users receive the standard error envelope (`success:false`, `errorCode`), no data.
 - **Response envelope:** `{ success, data, errorCode, message, requestId }`; `data` fields:
 
 | Field | Type | Meaning |

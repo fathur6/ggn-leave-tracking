@@ -100,7 +100,7 @@ function getSettings() {
     const users = readTableObjects_(ss, 'Users_Roles').map(function (u) {
       return {
         userId: clean_(u.user_id), email: clean_(u.email).toLowerCase(), staffId: clean_(u.staff_id),
-        role: clean_(u.role), unitId: clean_(u.unit_id), active: isTruthy_(u.active),
+        role: normaliseStoredRole_(u.role), unitId: clean_(u.unit_id), active: isTruthy_(u.active),
         createdAt: timestampFromSheetValue_(u.created_at), updatedAt: timestampFromSheetValue_(u.updated_at)
       };
     }).sort(function (a, b) { return a.email.localeCompare(b.email); });
@@ -261,11 +261,11 @@ function saveUserRole(payload) {
       const existing = clean_(p.userId)
         ? findRowObjectById_(rows, 'user_id', p.userId)
         : rows.find(function (r) { return clean_(r.email).toLowerCase() === email; });
-      if (existing && (clean_(existing.role) === ROLES_.SUPER_ADMIN && isTruthy_(existing.active)) && (role !== ROLES_.SUPER_ADMIN || !active)) {
-        const otherSupers = rows.filter(function (r) {
-          return clean_(r.user_id) !== clean_(existing.user_id) && clean_(r.role) === ROLES_.SUPER_ADMIN && isTruthy_(r.active);
+      if (existing && normaliseStoredRole_(existing.role) === ROLES_.ADMIN && isTruthy_(existing.active) && (role !== ROLES_.ADMIN || !active)) {
+        const otherAdmins = rows.filter(function (r) {
+          return clean_(r.user_id) !== clean_(existing.user_id) && normaliseStoredRole_(r.role) === ROLES_.ADMIN && isTruthy_(r.active);
         });
-        if (!otherSupers.length) throw appError_('VALIDATION_ERROR', 'At least one active Super Admin must remain.');
+        if (!otherAdmins.length) throw appError_('VALIDATION_ERROR', 'At least one active Admin must remain.');
       }
       if (existing && clean_(existing.email).toLowerCase() !== email) {
         const dup = rows.find(function (r) { return clean_(r.email).toLowerCase() === email && clean_(r.user_id) !== clean_(existing.user_id); });

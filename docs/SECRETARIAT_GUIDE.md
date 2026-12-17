@@ -1,6 +1,6 @@
 # Secretariat Operating Guide — GGN Leave Tracking
 
-For the PPS Leave Secretariat (`LEAVE_SECRETARIAT` role) and Super Admin. The system is designed for **minimal routine intervention**: valid E-Cuti notifications automatically appear as active records. You only act when something needs human judgement.
+For the PPS Leave Admin (`ADMIN` role). Normal users (`USER`) have read-only access. The system is designed for **minimal routine intervention**: valid E-Cuti notifications automatically appear as active records. You only act when something needs human judgement.
 
 ## 1. Daily routine (usually 2–5 minutes)
 
@@ -31,7 +31,7 @@ No routine confirmation is needed for standard unambiguous notifications, includ
 | Source `Gmail notification` | Automatically ingested. |
 | Source `Manual entry` / `Physical whiteboard migration` / etc. | Entered by authorised user or imported. |
 
-Sensitive categories (Medical Leave, Emergency Leave, Other Leave) are shown as **Unavailable / Tidak Tersedia** on general staff/management views and always in Office Display Mode. You (Secretariat) can see the actual category and restricted notes in record details.
+Sensitive categories (Medical Leave, Emergency Leave, Other Leave) are shown as **Unavailable / Tidak Tersedia** to normal users and always in Office Display Mode. As Admin you can see the actual category and restricted notes in record details.
 
 ## 3. Cancel leave (primary workflow)
 
@@ -95,7 +95,7 @@ A **reason is required** for changes affecting status, dates, staff identity or 
 
 Shows configured mailbox, sender allowlist, Gmail auth status, trigger installed/interval, last attempt/success, counters, unresolved exceptions, failed messages, freshness warnings, and sync history. It never shows a fabricated exact trigger minute.
 
-Buttons (for Secretariat/Super Admin):
+Buttons (for Admin):
 - **Preview synchronisation (dry run)** — read-only preview: message count estimate, parsed staff matching, statuses, duplicates, unsupported templates, review reasons. Writes nothing.
 - **Synchronise now** — runs immediately if your execution identity matches the configured mailbox owner; otherwise records a request for the owner-run worker and shows “Requested”.
 - **Request synchronisation** — queues a request for the next owner run.
@@ -111,9 +111,9 @@ Buttons (for Secretariat/Super Admin):
 - **Aliases**: E-Cuti official names can differ from whiteboard names. Add verified aliases under Staff → Aliases. Only verified aliases auto-match. Disabling an alias retains the row for audit.
 - Never infer units from names/designations automatically.
 
-## 9. Settings (Super Admin)
+## 9. Settings (Admin)
 
-Tabs: General (working days default Sun–Thu, weekend Fri–Sat, default language, refresh/stale thresholds, whiteboard columns, verified generic mapping, unverified templates toggle), Synchronisation defaults, Units (minimum staff coverage threshold; 0 disables warning), Leave Categories, Users & Roles (at least one active Super Admin must remain), Holidays (verified dates only; no hardcoded holiday list), Migration & Import (structure audit, run migrations, whiteboard wizard), Integration preview.
+Tabs: General (working days default Sun–Thu, weekend Fri–Sat, default language, refresh/stale thresholds, whiteboard columns, verified generic mapping, unverified templates toggle), Synchronisation defaults, Units (minimum staff coverage threshold; 0 disables warning), Leave Categories, Users & Roles (roles: Admin / Normal User; at least one active Admin must remain), Holidays (verified dates only; no hardcoded holiday list), Migration & Import (structure audit, run migrations, whiteboard wizard), Integration preview.
 
 ### Whiteboard migration wizard
 - Administrator-only.
@@ -127,4 +127,4 @@ Tabs: General (working days default Sun–Thu, weekend Fri–Sat, default langua
 - Do not disable the verification/allowlist settings to bypass restrictions.
 - Do not mark a leave as approved in this system if you only have an application/information notification; use official E-Cuti evidence.
 - If Gmail auth is revoked or trigger fails, the sync page shows actionable warnings; pause/resume does not affect record access. Ask the GGN owner/admin to re-authorise.
-- For security incidents or access changes, contact Super Admin.
+- For security incidents or access changes, contact the system Admin.

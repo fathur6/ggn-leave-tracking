@@ -6,33 +6,36 @@
 - **Authorisation:** explicit active `Users_Roles` record required in addition to `@<ALLOWED_DOMAIN>` domain check (default `unisza.edu.my`). Absence of identity (`AUTH_NO_SESSION`), wrong domain (`AUTH_WRONG_DOMAIN`), unregistered/inactive/unknown-role (`AUTH_UNAUTHORIZED`) are all denied. There is **no anonymous fallback**, even though the web app manifest uses `executeAs: USER_DEPLOYING` and `access: ANYONE` (Google sign-in) for same-domain Workspace compatibility. The effective execution account is never substituted for the viewer identity.
 - **Roles and permissions:** defined in `Config.gs` (`ROLE_PERMISSIONS_`). Every client-callable function uses `apiResponse_` with `permission` or `anyPermission`; `getActor_` re-validates on every call. Hidden buttons/nav are UX only, not security controls.
 - **Direct invocation:** all helper functions are private (`_` suffix). Callable functions validate auth even if invoked directly with `google.script.run`. `runScheduledSync` includes an execution guard so a non-owner viewer session cannot trigger it without `MANAGE_SYNC`.
-- **Bootstrap:** first initialisation is allowed only for the email(s) in `ADMIN_EMAILS` Script Property (bootstrap actor has `SUPER_ADMIN` permission only while `Users_Roles` is absent/empty). After initialisation, explicit active `Users_Roles` records govern all access. At least one active `SUPER_ADMIN` must remain (`saveUserRole`).
+- **Bootstrap:** first initialisation is allowed only for the email(s) in `ADMIN_EMAILS` Script Property (bootstrap actor has `ADMIN` permission only while `Users_Roles` is absent/empty). After initialisation, explicit active `Users_Roles` records govern all access. At least one active `ADMIN` must remain (`saveUserRole`).
 
 ### Role permission matrix (summary)
 
-| Capability | SUPER_ADMIN | LEAVE_SECRETARIAT | MANAGEMENT | STAFF | DISPLAY_MODE |
-|---|---|---|---|---|---|
-| View dashboard | ✓ | ✓ | ✓ | ✓ | — |
-| View whiteboard/timeline/calendar (privacy-filtered for non-sensitive roles) | ✓ | ✓ | ✓ | ✓ | whiteboard only |
-| View sensitive categories / restricted notes / source refs | ✓ | ✓ | — | — | — |
-| View staff directory | ✓ | ✓ | ✓ | — | — |
-| Manage staff/aliases | ✓ | ✓ | — | — | — |
-| Create/edit/cancel leave; restore | ✓ | ✓ | — | — | — |
-| Review queue | ✓ | ✓ | — | — | — |
-| Sync status / controls | ✓ | ✓ | — | — | — |
-| Reports / integration summary | ✓ | ✓ | ✓ | — | — |
-| Audit trail | ✓ | ✓ | — | — | — |
-| Settings / users / units / categories / migration | ✓ | holidays only | — | — | — |
-| Export ICS (privacy-filtered) | ✓ | ✓ | ✓ | ✓ | — |
+Two levels: `ADMIN` and `USER` (normal user). Legacy role values are converted by migration version 4 (`LEAVE_SECRETARIAT → ADMIN`; `SUPER_ADMIN`, `MANAGEMENT`, `STAFF`, `DISPLAY_MODE` → `USER`).
+
+| Capability | ADMIN | USER (Normal User) |
+|---|---|---|
+| View dashboard | ✓ | ✓ |
+| View whiteboard/timeline/calendar (privacy-filtered for non-sensitive roles) | ✓ | ✓ |
+| View sensitive categories / restricted notes / source refs | ✓ | — |
+| View staff directory | ✓ | ✓ (view only; email column hidden) |
+| Manage staff/aliases | ✓ | — |
+| Create/edit/cancel leave; restore | ✓ | — |
+| Review queue | ✓ | — |
+| Sync status / controls | ✓ | — |
+| Reports / integration summary | ✓ | ✓ (privacy-filtered) |
+| Audit trail / cancelled records | ✓ | — |
+| Settings / users / units / categories / holidays / migration | ✓ | — |
+| Export ICS (privacy-filtered) | ✓ | ✓ |
+| Leave records read access | All fields | All non-sensitive records read-only (sensitive masked) |
 
 ## 2. Privacy by design
 
 - No raw Gmail bodies are returned to regular users or stored in `Leave_Events`; only structured extracted fields and a short excerpt (max 500 chars) for review items are stored. Source message references are returned only to roles with `VIEW_SOURCE_EMAIL_REF` and never in office display mode.
-- Medical/sensitive categories (`Leave_Types.is_sensitive=true`; seeded `ML`, `EL`, `OL`) are masked as `Unavailable / Tidak Tersedia` with neutral `Unavailable` code for roles lacking `VIEW_SENSITIVE_CATEGORIES` (management, staff, display) and **always** when `displayMode=true` or role `DISPLAY_MODE`, even if opened by secretariat/admin. Masked responses omit category code/subtype/restricted notes/external references and sensitive legend entries.
+- Medical/sensitive categories (`Leave_Types.is_sensitive=true`; seeded `ML`, `EL`, `OL`) are masked as `Unavailable / Tidak Tersedia` with neutral `Unavailable` code for roles lacking `VIEW_SENSITIVE_CATEGORIES` (`USER` / normal user) and **always** when `displayMode=true`, even if opened by an admin. Masked responses omit category code/subtype/restricted notes/external references and sensitive legend entries.
 - Office Display Mode: hides sidebar/admin controls, no personal notes/medical details/source emails; authenticated session remains required; no permanent public URL with staff movement exists.
-- Staff role sees only own `Leave_Records` list/details; whiteboard/timeline/calendar remain privacy-filtered for others. Staff without linked `staff_id` see none.
-- `restricted_note` stored/returned only to `VIEW_RESTRICTED_NOTES` (admin/secretariat) and never in display mode or audit changed-field values (audit redacts keys matching restricted/medical/certificate/token/secret).
-- Integration summary (`getIntegrationSummary`) is authenticated (MANAGEMENT/SECRETARIAT/SUPER_ADMIN via `VIEW_MANAGEMENT_REPORTS`), contains no staff names or medical details, and there is no anonymous JSON endpoint (`doPost` not implemented).
+- Normal user (`USER`) can view all non-sensitive leave records read-only; edit, cancel, restore and add actions return `FORBIDDEN` at the server even if invoked directly. Sensitive categories/notes/source references remain masked.
+- `restricted_note` stored/returned only to `VIEW_RESTRICTED_NOTES` (`ADMIN`) and never in display mode or audit changed-field values (audit redacts keys matching restricted/medical/certificate/token/secret).
+- Integration summary (`getIntegrationSummary`) is authenticated (`ADMIN` and `USER` via `VIEW_MANAGEMENT_REPORTS`), contains no staff names or medical details, and there is no anonymous JSON endpoint (`doPost` not implemented).
 - Gmail ingestion is read-only: `Gmail.Users.getProfile`, `Messages.list`, `Messages.get`. No send/forward/delete/archive/mark-read/label modification calls exist. OAuth scopes: `gmail.readonly`, `spreadsheets`, `userinfo.email`, `script.scriptapp`. No Drive-wide or Calendar scopes requested.
 - No external LLM/AI service is used for email processing.
 

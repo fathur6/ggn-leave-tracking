@@ -15,14 +15,16 @@ Your sidebar only shows pages your role can access:
 - **Office Display Mode / Mod Paparan Pejabat** — full-screen board for a PPS monitor: hides navigation/admin controls, larger text, current date/time, data freshness, auto-refresh at configured interval, privacy-filtered only. Press Esc or **Exit display mode** to leave.
 - **Staff Timeline / Garis Masa Staf** — Gantt-style horizontal timeline: staff rows, dates horizontally; week/month/custom; previous/next/today; search/filter; weekends shaded, public holidays shaded, overlapping records stacked with indicators, red vertical line for today (Asia/Kuala_Lumpur; disappears when today is out of range).
 - **Leave Calendar / Kalendar Cuti** — month/week/day views with multi-day events, filters, holiday/weekend shading, day inspection panel, **Export ICS** of privacy-appropriate events (stable event IDs; no medical details for general roles). Google Calendar sync remains disabled until explicitly authorised.
-- **Leave Records / Rekod Cuti** — Staff role sees personal records only; management sees privacy-filtered records; secretariat/admin manage records.
-- **Cancelled Records / Rekod Dibatalkan** (secretariat/admin) — cancellation history, reasons, original notification references, restore action.
-- **Staff Directory / Direktori Staf** — directory with units/designations (secretariat/admin can manage and edit aliases).
-- **Email Synchronisation / Penyegerakan Emel** (secretariat/admin) — Gmail sync health, preview, trigger controls, history, backfill.
-- **Review Queue / Semakan Rekod** (secretariat/admin) — exceptions requiring action.
-- **Reports / Laporan** (management/secretariat/admin) — eight reports with CSV export and print-friendly landscape PDF.
-- **Audit Trail / Jejak Audit** (admin/secretariat) — traceable changes.
-- **Settings / Tetapan** (Super Admin) — configuration, units, categories, holidays, users, migration, integration preview.
+- **Leave Records / Rekod Cuti** — all authorised users can view privacy-filtered records read-only; only **Admin** can add, edit, cancel or restore leave.
+- **Cancelled Records / Rekod Dibatalkan** (Admin) — cancellation history, reasons, original notification references, restore action.
+- **Staff Directory / Direktori Staf** — directory with units/designations; **Admin** can also manage staff and edit aliases.
+- **Email Synchronisation / Penyegerakan Emel** (Admin) — Gmail sync health, preview, trigger controls, history, backfill.
+- **Review Queue / Semakan Rekod** (Admin) — exceptions requiring action.
+- **Reports / Laporan** (all authorised users; privacy-filtered) — eight reports with CSV export and print-friendly landscape PDF.
+- **Audit Trail / Jejak Audit** (Admin) — traceable changes.
+- **Settings / Tetapan** (Admin) — configuration, units, categories, holidays, users, migration, integration preview.
+
+Two access levels: **Admin** (full view plus add/edit/cancel/restore leave and system configuration) and **Normal User** (view-only dashboard, whiteboard, timeline, calendar, leave records, staff directory and reports).
 
 Direct page links and refresh work: filters are kept in the URL hash (e.g. `#/whiteboard?month=2026-12&unitId=...`). Closing a record details drawer returns to the same filtered list.
 
@@ -38,6 +40,6 @@ Reports are operational and role-filtered. **Recorded leave totals are not offic
 
 ## Recording details and privacy
 
-- Staff users cannot open other staff members' full record details; general views are privacy-filtered.
-- Medical/sensitive categories are shown as **Unavailable / Tidak Tersedia** to general users and always on shared/office displays.
+- Normal users can view non-sensitive records read-only; they cannot edit, cancel, restore or add leave. Sensitive details remain hidden.
+- Medical/sensitive categories are shown as **Unavailable / Tidak Tersedia** to normal users and always on shared/office displays.
 - Do not rely on this dashboard as an approval system: UniSZA E-Cuti remains authoritative.

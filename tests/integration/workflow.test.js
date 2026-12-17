@@ -198,7 +198,7 @@ test('Legacy application_status migration is non-destructive and idempotent', ()
   assert.equal(again.success, true);
   assert.equal(again.data.applied.length, 0);
   const migrations = env.call('readTableObjects_', ss, 'Schema_Migrations');
-  assert.equal(migrations.filter(m => m.status === 'SUCCESS').length, 3);
+  assert.equal(migrations.filter(m => m.status === 'SUCCESS').length, 4);
 });
 
 test('Whiteboard migration wizard requires reference years, parses handwritten dates and never invents approval', () => {

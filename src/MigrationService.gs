@@ -15,6 +15,10 @@ const MIGRATIONS_ = [
   {
     version: '3',
     description: 'Operational policy: treat incoming e-Cuti notifications and recorded leave as approved automatically; normalise pending/unknown statuses.'
+  },
+  {
+    version: '4',
+    description: 'Simplify access control to two levels: Admin and Normal User; migrate legacy role values.'
   }
 ];
 
@@ -115,7 +119,7 @@ function ensureInitialAdministrators_(ss, actorEmail) {
       user_id: newId_('USR'),
       email: email,
       staff_id: '',
-      role: ROLES_.SUPER_ADMIN,
+      role: ROLES_.ADMIN,
       unit_id: '',
       active: 'true',
       created_at: nowIso_(),
@@ -212,6 +216,33 @@ function runMigration3_(ss, actorEmail) {
   return { normalisedRecords: updated };
 }
 
+function runMigration4_(ss, actorEmail) {
+  const rows = readTable_(ss, 'Users_Roles');
+  let changed = 0;
+  const now = nowIso_();
+  rows.forEach(function (row) {
+    const before = cleanUpper_(row.role);
+    const mapped = normaliseStoredRole_(before);
+    const after = (mapped === ROLES_.ADMIN || mapped === ROLES_.USER) ? mapped : ROLES_.USER;
+    if (after !== before) {
+      updateTableRow_(ss, 'Users_Roles', row.__row, { role: after, updated_at: now });
+      changed++;
+    }
+  });
+  const afterRows = readTable_(ss, 'Users_Roles');
+  const activeAdmins = afterRows.filter(function (row) {
+    return normaliseStoredRole_(row.role) === ROLES_.ADMIN && isTruthy_(row.active);
+  });
+  if (afterRows.length && !activeAdmins.length) {
+    throw appError_('MIGRATION_FAILED', 'At least one active Admin is required for the two-level access model.');
+  }
+  return {
+    roleChanges: changed,
+    activeAdmins: activeAdmins.length,
+    activeUsers: afterRows.filter(function (row) { return isTruthy_(row.active); }).length
+  };
+}
+
 function runMigrationsInternal_(ss, actorEmail) {
   ensureTable_(ss, 'Schema_Migrations', TABLE_SCHEMAS_.Schema_Migrations);
   const appliedRows = readTable_(ss, 'Schema_Migrations');
@@ -231,6 +262,7 @@ function runMigrationsInternal_(ss, actorEmail) {
       if (migration.version === '1') result = runMigration1_(ss, actorEmail);
       else if (migration.version === '2') result = runMigration2_(ss, actorEmail);
       else if (migration.version === '3') result = runMigration3_(ss, actorEmail);
+      else if (migration.version === '4') result = runMigration4_(ss, actorEmail);
       appendTableRow_(ss, 'Schema_Migrations', {
         migration_id: newId_('MIG'),
         migration_version: migration.version,

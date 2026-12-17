@@ -153,3 +153,14 @@ Per request, staff designation and email fields were populated directly in the p
 - The inactive duplicate staff row was left untouched; no staff identities, units, display order, aliases or leave records were changed.
 - 18 `UPDATE_STAFF` audit records written with old/new designation and email values and source reference; `data_revision` incremented.
 - Verified directly from a fresh sheet read and in the deployed Staff Directory UI: all 18 active staff now show designation and email; duplicate/blank active email count 0. Private pre-update backup kept outside the repository.
+
+
+## 14. Two-level access control — Admin and Normal User — 2026-12-17
+
+Per request, access control was simplified to two levels:
+- `ADMIN`: full access including add/edit/cancel/restore leave records, staff, sync, review queue, settings, users and audit trail.
+- `USER` (normal user): read-only access to Overview, Digital Whiteboard, Staff Timeline, Leave Calendar, Leave Records (all non-sensitive records), Staff Directory and Reports; sensitive categories/notes/source references are masked; all leave mutations and administrative functions return `FORBIDDEN` server-side.
+- Legacy roles mapped by migration version 4: `LEAVE_SECRETARIAT → ADMIN`; `SUPER_ADMIN`, `MANAGEMENT`, `STAFF`, `DISPLAY_MODE` → `USER`. `saveUserRole` now requires at least one active `ADMIN` instead of a Super Admin.
+- Production migration version 4 applied to `Users_Roles`; exactly one active account is `ADMIN` and the remaining active accounts are `USER`. Migration row, audit entry and data revision recorded. No production account identifiers are stored in this repository.
+- Code pushed to Apps Script and production deployment updated to version 19. Deployed UI verified as a Normal User: sidebar shows only view pages, record details drawer has no edit/cancel/restore controls, and footer shows Normal User role.
+- Automated tests expanded to 90 tests, including two-level permission boundaries, legacy role mapping, read-only record access and admin-only leave mutations. `npm test` 90/90 passed; secret scan passed.

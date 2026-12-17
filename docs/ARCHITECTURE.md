@@ -24,7 +24,7 @@ Findings reused where practical:
 |---|---|---|
 | Runtime | Google Apps Script V8, `executeAs: USER_DEPLOYING`, domain-gated web app | Same deployment model; explicit `Users_Roles` allowlist + domain gate, no anonymous fallback |
 | Backend | Single `Code.gs` with private `_` helpers, public client-callable functions, `AuditLog` | Modular `*.gs` services; every callable wrapped in consistent `{success,data,errorCode,message,requestId}` envelope |
-| Identity | `Session.getActiveUser().getEmail()` against `People` sheet; no password/OAuth secret in repo | `Session.getActiveUser().getEmail()` against `Users_Roles`; 5 roles; display mode restricted |
+| Identity | `Session.getActiveUser().getEmail()` against `People` sheet; no password/OAuth secret in repo | `Session.getActiveUser().getEmail()` against `Users_Roles`; two roles (`ADMIN`, `USER`); display mode restricted |
 | Frontend | Single HTML shell, React 18 UMD, ReactDOM, Babel standalone, Tailwind CDN, Lucide-style icons | Same compatible stack split into `Index/Styles/Translations/Components/App.html`; inline SVG icon set |
 | Visual tokens | Manrope + JetBrains Mono, `ink #15223a`, `canvas #f5f7fb`, `cobalt #2856d7`, `mint #16a679`, `amber #d98d13`, `rose #d93e5b` | Same tokens plus movement colour tokens (`violet`, `orange`, `slate`) for leave categories |
 | Layout | White sidebar `w-60`, brand block, nav items, user footer; sticky topbar, rounded-2xl cards, accessible focus rings | Same shell; role-filtered nav items; language toggle; freshness badges |
@@ -100,13 +100,12 @@ Additional fields: `notification_type`, `verification_status`, `source_type`, `c
 
 | Role | Access summary |
 |---|---|
-| `SUPER_ADMIN` | All configuration, users, units, categories, migration, sync, full records, audit |
-| `LEAVE_SECRETARIAT` | Operate register: manual records, cancel/restore, review queue, sync controls, staff/aliases/holidays, reports, audit view; sees sensitive categories/notes/source refs |
-| `MANAGEMENT` | Dashboard, coverage, privacy-filtered whiteboard/timeline/calendar, reports, integration summary; sensitive categories masked |
-| `STAFF` | Privacy-filtered whiteboard/timeline/calendar, personal Leave Records only; sensitive categories masked (own record category visible only in own details if linked) |
-| `DISPLAY_MODE` | Whiteboard only; privacy-filtered; no dashboard/admin/settings |
+| `ADMIN` | Add/edit/cancel/restore leave records; manage staff, aliases, review queue, sync controls, holidays, settings, users, units, categories, migration; full records, sensitive categories/notes/source refs, reports, audit trail |
+| `USER` | Normal read-only user: dashboard, privacy-filtered whiteboard/timeline/calendar, leave records (read-only, all non-sensitive fields), staff directory (view), reports and integration summary; sensitive categories and restricted notes masked; no leave/staff/settings/sync mutations |
 
-Office Display Mode (`displayMode=true` on whiteboard fetch, or role `DISPLAY_MODE`) always masks sensitive categories, hides restricted notes/source metadata and hides admin controls even when opened by a secretariat/admin user. Public anonymous access is not permitted.
+Legacy role labels (`SUPER_ADMIN`, `LEAVE_SECRETARIAT`, `MANAGEMENT`, `STAFF`, `DISPLAY_MODE`) are mapped by migration version 4: `LEAVE_SECRETARIAT → ADMIN`; all other legacy roles → `USER`.
+
+Office Display Mode (`displayMode=true` on whiteboard fetch) always masks sensitive categories, hides restricted notes/source metadata and hides admin controls even when opened by an admin user. Public anonymous access is not permitted.
 
 ## 7. Failure and recovery design
 

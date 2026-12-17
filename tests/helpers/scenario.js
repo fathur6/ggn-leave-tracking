@@ -44,11 +44,11 @@ function createScenario(options = {}) {
     email: 'nur.sample@unisza.edu.my', designation: 'Pegawai', unitId: units[0].unit_id, displayOrder: 4,
     aliases: ['NUR SAMPLE']
   });
-  env.addUser('secretariat@unisza.edu.my', 'LEAVE_SECRETARIAT', true);
-  env.addUser('manager@unisza.edu.my', 'MANAGEMENT', true);
-  env.addUser('staff@unisza.edu.my', 'STAFF', true, { staffId: staff2.staffId, unitId: staff2.unitId });
-  env.addUser('display@unisza.edu.my', 'DISPLAY_MODE', true);
-  env.addUser('inactive@unisza.edu.my', 'LEAVE_SECRETARIAT', false);
+  env.addUser('secretariat@unisza.edu.my', 'ADMIN', true);
+  env.addUser('manager@unisza.edu.my', 'USER', true);
+  env.addUser('staff@unisza.edu.my', 'USER', true, { staffId: staff2.staffId, unitId: staff2.unitId });
+  env.addUser('display@unisza.edu.my', 'USER', true);
+  env.addUser('inactive@unisza.edu.my', 'ADMIN', false);
   env.staff = { staff1, staff2, staff3, staff4 };
   env.units = units;
   env.adminEmail = adminEmail;

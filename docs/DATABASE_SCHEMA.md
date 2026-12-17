@@ -69,7 +69,7 @@ Uniqueness key: (`source_mailbox_id`, `message_id`). Statuses: `PROCESSED`, `REV
 ### Users_Roles
 `user_id`, `email`, `staff_id`, `role`, `unit_id`, `active`, `created_at`, `updated_at`
 
-Roles: `SUPER_ADMIN`, `LEAVE_SECRETARIAT`, `MANAGEMENT`, `STAFF`, `DISPLAY_MODE`.
+Roles: `ADMIN`, `USER` (two-level model). Legacy role values are converted by migration version 4; `LEAVE_SECRETARIAT → ADMIN`, all other legacy values → `USER`.
 
 ### Holidays
 `holiday_id`, `holiday_date`, `holiday_name_en`, `holiday_name_my`, `holiday_scope`, `active`
@@ -95,6 +95,8 @@ Sensitive values in `changed_fields` keys matching restricted/medical/certificat
 Migrations:
 1. Create base schema, seed reference data and initial administrator from `ADMIN_EMAILS`.
 2. Amendment V2 data migration: migrate legacy `application_status` → `approval_status`, derive tracking/notification defaults, original range, cancelled_dates/verification/source/archived/version defaults.
+3. Operational policy: auto-approve incoming e-Cuti notifications/recorded leave; normalise pending/unknown statuses.
+4. Two-level access model: map legacy roles to `ADMIN` and `USER`; require at least one active `ADMIN` when users exist.
 
 ### Cancellation_Registry (tombstones)
 `cancellation_id`, `leave_id`, `staff_id`, `cancelled_dates`, `cancelled_start_date`, `cancelled_end_date`, `original_external_reference`, `source_message_ids`, `source_event_ids`, `application_fingerprint`, `cancelled_at`, `cancelled_by`, `reason`, `status`, `restored_at`, `restored_by`, `restore_reason`
@@ -103,7 +105,7 @@ Migrations:
 
 ## Initialisation and non-destructive migration
 
-- `initializeDatabase()` (callable by configured `ADMIN_EMAILS`) or `runMigrations()` (callable by `SUPER_ADMIN`).
+- `initializeDatabase()` (callable by configured `ADMIN_EMAILS`) or `runMigrations()` (callable by `ADMIN`).
 - `auditSpreadsheetStructure()` performs a read-only inspection (sheet names, headers, row counts, missing schema columns, extra columns, script property key names) without exposing row data.
 - Existing sheets are preserved; missing columns are appended at the end of the header row. Existing extra columns remain untouched. Migration rows are recorded in `Schema_Migrations`; repeated execution is idempotent.
 - Rollback/recovery: take a spreadsheet backup before production migration; because migrations are additive, rollback to the prior backup restores the previous state. Application code rollback via Apps Script version rollback (see DEPLOYMENT.md).
