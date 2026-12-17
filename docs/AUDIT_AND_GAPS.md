@@ -131,3 +131,16 @@ Changes implemented and deployed:
 - Migration version 3 applied: normalised existing active records with UNKNOWN/PENDING/SUPPORTED statuses to APPROVED (53 records updated; active records after migration: 60, all APPROVED). Manual new entries default to APPROVED; physical whiteboard migration records are stored as APPROVED (verification provenance retained).
 - Notifications whose date range is fully contained in an existing unique active multi-day recorded leave (e.g. single-day email matching an existing whiteboard multi-day range) are linked automatically to that leave record instead of entering the review queue. Existing two overlapping open review items were linked and resolved (0 open review items; historical resolved rows preserved).
 - Review Queue remains only for genuine exceptions (unknown staff, invalid dates, unknown templates) — not for routine approvals. Cancellation/removal remains the normal secretariat maintenance action.
+
+
+## 12. Historical e-Cuti email archive import — 2026-12-17
+
+Per request, an archived bundle of old e-Cuti notification emails (pre-automation data) was manually reviewed and imported into the production database:
+- Archive inspected read-only outside the repository: 50 `.eml` notifications plus 3 PDF duplicates. Non-leave messages (balance-insufficient notice, dashboard cover email) and a forwarded duplicate were ignored.
+- 46 unique historical leave events were extracted. 29 were already represented by existing active records (Gmail automatic records or whiteboard-migrated ranges) and were not duplicated.
+- 17 missing records were imported manually as `source_type = MANUAL`, `verification_status = MANUALLY_VERIFIED`, `approval_status = APPROVED`, `tracking_status = ACTIVE`, `duration_type = FULL_DAY`. Leave events were stored for provenance; records remain linked to active staff only.
+- Explicit CTR notifications were recorded under `CTR` with their parsed subtypes; generic notification-only entries remain `UNKNOWN` (displayed as generic Leave / Cuti) because the notifications did not state a leave category.
+- 9 verified staff aliases were added for official full names observed in the archive so that future automatic Gmail ingestion resolves to the existing active staff directory without creating duplicates.
+- Production audit trail updated: 17 `CREATE_LEAVE_RECORD`, 9 `SAVE_STAFF_ALIAS`, and 1 summary `ARCHIVE_IMPORT_LEAVE_RECORDS` audit entry; `data_revision` incremented.
+- Post-import verification: active leave records 77 (7 archived duplicates), leave events 74, staff aliases 18, active staff 18, orphan active records 0, overlapping same-staff active record pairs 0. Deployed UI whiteboard verified to display imported records.
+- Private pre-import data snapshot and import manifest kept outside the public repository for rollback/audit purposes.
