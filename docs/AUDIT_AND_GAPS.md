@@ -110,3 +110,14 @@ Root causes identified and resolved:
 - Live sync executed: 49 messages processed (manual) + 19 messages (scheduled overlap) → automatic ACTIVE tracking records and events, review items for genuine overlapping whiteboard/email conflicts (2 open).
 - Concurrency defect found and fixed: scheduled trigger handler originally did not acquire the synchronisation lock (manual/backfill did), allowing an overlapping scheduled tick during a long manual run that created 7 duplicate visible records. `runScheduledSync` now uses `withSyncLock_` (returns `SKIPPED` on contention). The 7 duplicates were archived (soft) with audit entries linking to surviving records and events marked `DUPLICATE_CONCURRENT_ARCHIVED`; active Gmail duplicate groups verified 0.
 - Note: Gmail forwarding from the secretariat mailbox to the owner mailbox is still not configured (no interactive session for those mailboxes). Current ingestion reads the editor mailbox, which already receives E-Cuti notifications directly. Re-align `GMAIL_MAILBOX` / deployment identity if PPS moves ingestion to the owner mailbox.
+
+
+## 10. Staff directory ↔ calendar linkage and NORMAL → NORMALA correction — 2026-12-17
+
+Issue reported: calendar displayed staff `NORMAL` while Staff Directory showed `NORMALA`; request to strengthen the link between staff directory and calendar.
+Root cause: legacy staff row `NORMAL` was deactivated and a new active staff row `NORMALA` created with a new Staff ID; the whiteboard-migrated leave records remained linked to the old inactive Staff ID, so the calendar resolved the old name.
+Fixes implemented and deployed:
+- Active operational views (dashboard, whiteboard, timeline, calendar) now include only leave records whose `staff_id` exists in the active Staff directory (`includeInactiveStaff` remains true only for historical reports). This prevents deactivated/orphan staff names appearing on operational calendars.
+- New audited server function `mergeStaff(sourceStaffId, targetStaffId, reason)` (Secretariat/Super Admin) reassigns Leave_Records, Staff_Aliases and Users_Roles to the canonical active staff record, then retains the source record as inactive (never deletes). Exposed in Staff Directory UI as **Merge / reassign / Gabung / pindah** with confirmation, target selector, warning and audit reason.
+- Existing data repaired: duplicate staff `NORMAL` merged into active `NORMALA`; 2 whiteboard leave records reassigned; old record remains inactive with zero leave records. Verified: active staff = 18, active operational records = 60, orphan records not in active staff = 0.
+- Added automated test covering staff merge, record reassignment, inactive source retention, calendar canonical display name and audit log (total 88 tests passing). Translations now 639 keys per language.

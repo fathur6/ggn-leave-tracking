@@ -42,7 +42,7 @@ function generateReport(filters) {
     const f = filters || {};
     const reportType = clean_(f.reportType || 'monthly_staff_movement_summary');
     if (REPORT_TYPES_.indexOf(reportType) === -1) throw appError_('VALIDATION_ERROR', 'Unknown report type.');
-    const ctx = loadDashboardContext_(ss, actor, { displayMode: false });
+    const ctx = loadDashboardContext_(ss, actor, { displayMode: false, includeInactiveStaff: true });
     const sensitiveAllowed = canSeeSensitive_(actor, false);
     const canSeeSource = hasPermission_(actor, PERMISSIONS_.VIEW_SOURCE_EMAIL_REF);
     const today = ctx.today;

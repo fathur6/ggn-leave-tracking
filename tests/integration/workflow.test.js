@@ -256,3 +256,34 @@ test('Whiteboard migration wizard requires reference years, parses handwritten d
   assert.equal(reCommit.success, true, reCommit.message);
   assert.ok(reCommit.data.skippedDuplicates >= 1);
 });
+
+test('Merging duplicate staff reassigns leave records and calendar uses canonical active staff name', () => {
+  const env = createScenario();
+  const today = env.call('localTodayIso_');
+  env.as('owner@unisza.edu.my');
+  const oldStaff = env.call('createStaff', { fullName: 'NORMAL', displayName: 'NORMAL', unitId: env.units[1].unit_id, displayOrder: 50 });
+  assert.equal(oldStaff.success, true, oldStaff.message);
+  env.as('secretariat@unisza.edu.my');
+  const created = env.call('createLeaveRecord', {
+    staffId: oldStaff.data.staffId, leaveTypeCode: 'AL', startDate: today, endDate: today,
+    approvalStatus: 'APPROVED', sourceType: 'PHYSICAL_WHITEBOARD_MIGRATION', verificationStatus: 'UNVERIFIED'
+  });
+  assert.equal(created.success, true, created.message);
+  const merged = env.call('mergeStaff', { sourceStaffId: oldStaff.data.staffId, targetStaffId: env.staff.staff1.staffId, reason: 'Duplicate name cleanup' });
+  assert.equal(merged.success, true, merged.message);
+  assert.equal(merged.data.movedLeaveRecords, 1);
+  const ss = env.call('openDb_');
+  const sourceRow = env.call('readTableObjects_', ss, 'Staff').find(s => s.staff_id === oldStaff.data.staffId);
+  assert.equal(sourceRow.active, 'false');
+  env.as('manager@unisza.edu.my');
+  const cal = env.call('getCalendarEvents', { anchorDate: today });
+  assert.equal(cal.success, true, cal.message);
+  const ev = cal.data.events.find(e => e.leaveId === created.data.leaveId);
+  assert.ok(ev, 'calendar event should remain after merge');
+  assert.equal(ev.staffId, env.staff.staff1.staffId);
+  assert.equal(ev.staffDisplayName, 'DR. EXAMPLE BIN AHMAD');
+  env.as('secretariat@unisza.edu.my');
+  const audit = env.call('listAuditLog', { action: 'MERGE_STAFF' });
+  assert.equal(audit.success, true);
+  assert.equal(audit.data.items.length, 1);
+});

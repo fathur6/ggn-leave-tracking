@@ -12,9 +12,9 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 - Staff timeline with dynamic Asia/Kuala_Lumpur today marker, weekends/holidays shading, overlap lanes and grouping.
 - Calendar month/week/day views with privacy-filtered ICS export (stable UIDs) and disabled-by-default Google Calendar sync path.
 - Review queue with confirm staff / create alias / correct dates / classify category / confirm status / merge / link / reject / reprocess / notes.
-- Bilingual EN | MY dictionary with 632 keys per language and persistent user preference.
+- Bilingual EN | MY dictionary with 639 keys per language and persistent user preference.
 - GGN-aligned UI tokens, Manrope/JetBrains Mono typography, sidebar/topbar patterns reused from the reference `ggn-management-dashboard` conventions.
-- Automated Node test suite: 86 tests across parser, dates, reconciliation, permissions/security and integration workflow, using in-memory GAS mocks and synthetic fixtures.
+- Automated Node test suite: 88 tests across parser, dates, reconciliation, permissions/security and integration workflow, using in-memory GAS mocks and synthetic fixtures.
 - Documentation pack: architecture, database schema, email parser, security, deployment/rollback, secretariat guide, user guide, test report, integration specification, audit findings and implementation checklist.
 
 ### Security

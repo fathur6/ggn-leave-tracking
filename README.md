@@ -20,7 +20,7 @@ A digital replacement for the PPS physical staff-movement whiteboard. Gmail E-Cu
 - **Staff matching:** staff number → exact official name (normalised, title-safe) → verified alias/display name → verified email → approximate suggestion for manual review only. Never auto-creates staff.
 - **Roles & privacy:** `SUPER_ADMIN`, `LEAVE_SECRETARIAT`, `MANAGEMENT`, `STAFF`, `DISPLAY_MODE`; explicit `Users_Roles` allowlist + domain restriction, no anonymous fallback; server-side authorisation on every callable function; sensitive categories masked as `Unavailable / Tidak Tersedia` for general views and always in office display mode.
 - **UI (GGN design language):** Overview dashboard with KPI cards/charts/coverage warnings, Digital Whiteboard (sticky staff column, merged date ranges, pending styling, today highlight, print/PDF, full-screen privacy-filtered Office Display Mode), Staff Timeline (Gantt-style, dynamic red today marker in Asia/Kuala_Lumpur), Leave Calendar (month/week/day + ICS export), Leave Records CRUD, Cancelled Records + restoration, Staff Directory + aliases, Email Synchronisation console (dry-run preview, trigger controls, historical backfill), Review Queue, Reports (8 report types, CSV + print PDF), Audit Trail, Settings (units, categories, holidays, users, migration wizard, integration card preview).
-- **Bilingual EN | MY** central dictionary (632 keys per language), persisted language preference, no page reload or filter loss on switch.
+- **Bilingual EN | MY** central dictionary (639 keys per language), persisted language preference, no page reload or filter loss on switch.
 - **Integration contract:** authenticated `getIntegrationSummary()` for the GGN Management Dashboard card; no anonymous JSON endpoint. See [docs/INTEGRATION.md](docs/INTEGRATION.md).
 
 ---
@@ -92,7 +92,7 @@ Gmail automatic forwarding, mailbox authorisation, trigger installation, product
 Requires Node.js ≥ 20. No npm dependencies.
 
 ```bash
-npm test          # 86 automated tests (parser, dates, reconciliation, security, workflow)
+npm test          # 88 automated tests (parser, dates, reconciliation, security, workflow)
 npm run scan:secrets
 ```
 
@@ -123,7 +123,7 @@ clasp deploy                      # ONLY after authorised approval and security 
 ## ✅ Current status
 
 - ✅ Local implementation complete (backend services, frontend, tests, documentation).
-- ✅ 86/86 automated tests passing (executed locally on 2026-12-16).
+- ✅ 88/88 automated tests passing (executed locally on 2026-12-16).
 - ⏸️ Live spreadsheet structure audit blocked until the Apps Script project is authorised under the owning account (see [docs/AUDIT_AND_GAPS.md](docs/AUDIT_AND_GAPS.md)). A read-only `auditSpreadsheetStructure()` callable is provided for first inspection.
 - ⏸️ Not pushed to the Apps Script project; not deployed; no Script Properties configured; no Gmail forwarding or trigger installed; no production data imported. These require explicit approval and account authorisation.
 

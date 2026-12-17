@@ -148,6 +148,8 @@ function loadDashboardContext_(ss, actor, options) {
   const activeStaff = staffRows.filter(function (s) { return isStaffActive_(s, today); }).sort(function (a, b) {
     return (Number(a.display_order) || 0) - (Number(b.display_order) || 0) || clean_(a.display_name).localeCompare(clean_(b.display_name));
   });
+  const activeStaffIdSet = {};
+  activeStaff.forEach(function (s) { activeStaffIdSet[clean_(s.staff_id)] = true; });
   const actorStaffId = actor && actor.staffId ? clean_(actor.staffId) : '';
   const actorStaffRow = actorStaffId ? staffById[actorStaffId] : null;
   const allowedStaffIds = opts.restrictToOwnStaff && actorStaffRow
@@ -158,6 +160,7 @@ function loadDashboardContext_(ss, actor, options) {
     if (cleanUpper_(r.tracking_status) !== 'ACTIVE') return false;
     const st = cleanUpper_(r.approval_status);
     if (st === 'REJECTED' || st === 'CANCELLED') return false;
+    if (!opts.includeInactiveStaff && !activeStaffIdSet[clean_(r.staff_id)]) return false;
     if (allowedStaffIds && !allowedStaffIds[clean_(r.staff_id)]) return false;
     return true;
   });

@@ -10,13 +10,13 @@
 | Parser tests | `tests/parser/parser.test.js` | 24 | ✅ 24 passed |
 | Reconciliation, cancellation & sync tests | `tests/reconciliation/reconciliation.test.js` | 24 | ✅ 24 passed |
 | Security/permissions/privacy tests | `tests/permissions/permissions.test.js` | 16 | ✅ 16 passed |
-| Integration workflow & migration tests | `tests/integration/workflow.test.js` | 10 | ✅ 10 passed |
-| **Total** | `npm test` (`node --test tests/*/*.test.js`) | **86** | **✅ 86 passed, 0 failed** |
+| Integration workflow & migration tests | `tests/integration/workflow.test.js` | 11 | ✅ 11 passed |
+| **Total** | `npm test` (`node --test tests/*/*.test.js`) | **88** | **✅ 88 passed, 0 failed** |
 
 Additional static checks executed:
 - `node --check` equivalent syntax validation on every `src/*.gs` file — passed.
 - Babel standalone (React preset) transform of `src/Components.html` and `src/App.html` script blocks — passed.
-- `Translations.html` parsed and dictionary key parity verified: 632 EN keys, 632 MY keys, 0 missing in either direction.
+- `Translations.html` parsed and dictionary key parity verified: 639 EN keys, 639 MY keys, 0 missing in either direction.
 - `npm run scan:secrets` — passed (see below).
 
 > Live Apps Script execution, Gmail API calls, trigger execution and browser/UI interaction tests were **not** run against Google production services because the Apps Script project has not been authorised/deployed and Script Properties are not configured. These remain pending approval checkpoints in DEPLOYMENT.md. No claim of production deployment or live Gmail testing is made.

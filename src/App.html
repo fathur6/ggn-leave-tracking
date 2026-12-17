@@ -1276,6 +1276,9 @@
     const [modal, setModal] = useState(null);
     const [aliasModal, setAliasModal] = useState(null);
     const [deactivateModal, setDeactivateModal] = useState(null);
+    const [mergeModal, setMergeModal] = useState(null);
+    const [mergeTargetId, setMergeTargetId] = useState('');
+    const [mergeReason, setMergeReason] = useState('');
     const [form, setForm] = useState({});
     const [aliasForm, setAliasForm] = useState({ aliasName: '', verified: true });
     const [deactReason, setDeactReason] = useState('');
@@ -1308,6 +1311,16 @@
       setBusy(true); setModalError('');
       try { await G.callServer('deactivateStaff', { staffId: deactivateModal.staffId, reason: deactReason }); setDeactivateModal(null); setDeactReason(''); props.notify('success', t('staff.deactivated')); api.reload(); } catch (err) { setModalError(errText(err, t)); } finally { setBusy(false); }
     }
+    async function doMerge() {
+      if (!mergeTargetId) { setModalError(t('common.requiredField')); return; }
+      if (!mergeReason.trim()) { setModalError(t('error.reasonRequired')); return; }
+      setBusy(true); setModalError('');
+      try {
+        await G.callServer('mergeStaff', { sourceStaffId: mergeModal.staffId, targetStaffId: mergeTargetId, reason: mergeReason });
+        setMergeModal(null); setMergeTargetId(''); setMergeReason('');
+        props.notify('success', t('staff.merged')); api.reload();
+      } catch (err) { setModalError(errText(err, t)); } finally { setBusy(false); }
+    }
     const data = api.data;
     return (
       <div className="space-y-4">
@@ -1337,7 +1350,7 @@
                         <td className="px-3 py-2.5">{s.designation || '—'}</td>
                         {canManage ? <td className="px-3 py-2.5 break-all">{s.email || '—'}</td> : null}
                         <td className="px-3 py-2.5"><Badge colourToken={s.active ? 'mint' : 'slate'}>{s.active ? t('staff.active') : G.statusLabel('source', s.employmentStatus || 'INACTIVE', lang) || s.employmentStatus}</Badge></td>
-                        {canManage ? <td className="px-3 py-2.5 text-right whitespace-nowrap"><Button variant="ghost" size="sm" icon="edit" onClick={function () { openEdit(s); }}>{t('common.edit')}</Button><Button variant="ghost" size="sm" onClick={function () { setAliasModal({ staffId: s.staffId, displayName: s.displayName }); setModalError(''); }}>{t('staff.aliases')}</Button>{s.active ? <Button variant="ghost" size="sm" onClick={function () { setDeactivateModal(s); setDeactReason(''); setModalError(''); }}>{t('staff.deactivate')}</Button> : <Button variant="ghost" size="sm" onClick={function () { openEdit(s); }}>{t('staff.reactivate')}</Button>}</td> : null}
+                        {canManage ? <td className="px-3 py-2.5 text-right whitespace-nowrap"><Button variant="ghost" size="sm" icon="edit" onClick={function () { openEdit(s); }}>{t('common.edit')}</Button><Button variant="ghost" size="sm" onClick={function () { setAliasModal({ staffId: s.staffId, displayName: s.displayName }); setModalError(''); }}>{t('staff.aliases')}</Button><Button variant="ghost" size="sm" onClick={function () { setMergeModal(s); setMergeTargetId(''); setMergeReason(''); setModalError(''); }}>{t('staff.merge')}</Button>{s.active ? <Button variant="ghost" size="sm" onClick={function () { setDeactivateModal(s); setDeactReason(''); setModalError(''); }}>{t('staff.deactivate')}</Button> : <Button variant="ghost" size="sm" onClick={function () { openEdit(s); }}>{t('staff.reactivate')}</Button>}</td> : null}
                       </tr>
                     );
                   }) : <tr><td colSpan={canManage ? 7 : 5} className="p-8 text-center text-slate-500">{t('staff.noStaff')}</td></tr>}
@@ -1395,6 +1408,22 @@
               <p className="text-xs text-slate-600">{t('staff.deactivateConfirm')}</p>
               <Field label={t('common.reason')} required><Textarea value={deactReason} onChange={function (e) { setDeactReason(e.target.value); }} /></Field>
               <div className="flex justify-end gap-2"><Button variant="secondary" onClick={function () { setDeactivateModal(null); }}>{t('common.cancel')}</Button><Button variant="danger" busy={busy} onClick={doDeactivate}>{t('staff.deactivate')}</Button></div>
+            </div>
+          </Modal>
+        ) : null}
+        {mergeModal ? (
+          <Modal title={t('staff.mergeTitle') + ' · ' + mergeModal.displayName} size="sm" onClose={function () { setMergeModal(null); }}>
+            <div className="space-y-3">
+              {modalError ? <ErrorBanner message={modalError} /> : null}
+              <Notice tone="warning">{t('staff.mergeWarning')}</Notice>
+              <Field label={t('staff.mergeTarget')} required>
+                <Select value={mergeTargetId} onChange={function (e) { setMergeTargetId(e.target.value); }}>
+                  <option value="">{t('common.selectPlaceholder')}</option>
+                  {data && data.items ? data.items.filter(function (x) { return x.active && x.staffId !== mergeModal.staffId; }).map(function (x) { return <option key={x.staffId} value={x.staffId}>{x.displayName} · {x.fullName}</option>; }) : null}
+                </Select>
+              </Field>
+              <Field label={t('staff.mergeReason')} required><Textarea value={mergeReason} onChange={function (e) { setMergeReason(e.target.value); }} /></Field>
+              <div className="flex justify-end gap-2"><Button variant="secondary" onClick={function () { setMergeModal(null); }}>{t('common.cancel')}</Button><Button variant="warning" busy={busy} onClick={doMerge} icon="undo">{t('staff.mergeConfirm')}</Button></div>
             </div>
           </Modal>
         ) : null}

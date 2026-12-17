@@ -320,6 +320,85 @@ function deleteStaffAlias(payload) {
   });
 }
 
+/**
+ * Merge a duplicate/renamed staff identity into an active canonical staff record.
+ * Historical leave records, aliases and user links are reassigned to the target;
+ * the source staff row is retained (inactive) for audit history and never deleted.
+ */
+function mergeStaff(payload) {
+  return apiResponse_({ permission: PERMISSIONS_.MANAGE_STAFF }, function (act, requestId) {
+    return withDbLock_(function () {
+      const ss = openDb_();
+      const p = payload || {};
+      const sourceId = requireText_(p.sourceStaffId, 'Source staff record');
+      const targetId = requireText_(p.targetStaffId, 'Target staff record');
+      const reason = requireText_(p.reason, 'Reason for merging staff records');
+      if (sourceId === targetId) throw appError_('VALIDATION_ERROR', 'Source and target staff must be different records.');
+      const staffRows = readTable_(ss, 'Staff');
+      const source = findRowObjectById_(staffRows, 'staff_id', sourceId);
+      const target = findRowObjectById_(staffRows, 'staff_id', targetId);
+      if (!source) throw appError_('NOT_FOUND', 'Source staff record not found.');
+      if (!target) throw appError_('NOT_FOUND', 'Target staff record not found.');
+      if (!isTruthy_(target.active)) throw appError_('VALIDATION_ERROR', 'Target staff member must be active.');
+      const now = nowIso_();
+      let movedLeaveRecords = 0;
+      readTable_(ss, 'Leave_Records').forEach(function (r) {
+        if (clean_(r.staff_id) !== sourceId) return;
+        updateTableRow_(ss, 'Leave_Records', r.__row, {
+          staff_id: targetId,
+          updated_by: act.email,
+          updated_at: now,
+          version: (Number(r.version) || 1) + 1
+        });
+        movedLeaveRecords++;
+      });
+      const aliasRows = readTable_(ss, 'Staff_Aliases');
+      const targetNorms = {};
+      aliasRows.forEach(function (a) { if (clean_(a.staff_id) === targetId) targetNorms[clean_(a.normalised_alias)] = true; });
+      let movedAliases = 0;
+      aliasRows.forEach(function (a) {
+        if (clean_(a.staff_id) !== sourceId) return;
+        const norm = clean_(a.normalised_alias);
+        if (targetNorms[norm]) {
+          updateTableRow_(ss, 'Staff_Aliases', a.__row, { verified: 'false' });
+        } else {
+          updateTableRow_(ss, 'Staff_Aliases', a.__row, { staff_id: targetId });
+          targetNorms[norm] = true;
+          movedAliases++;
+        }
+      });
+      let movedUsers = 0;
+      readTable_(ss, 'Users_Roles').forEach(function (u) {
+        if (clean_(u.staff_id) !== sourceId) return;
+        updateTableRow_(ss, 'Users_Roles', u.__row, { staff_id: targetId, updated_at: now });
+        movedUsers++;
+      });
+      const endDate = isoFromSheetValue_(source.effective_end_date) || localTodayIso_();
+      updateTableRow_(ss, 'Staff', source.__row, {
+        active: 'false',
+        employment_status: 'INACTIVE',
+        effective_end_date: endDate,
+        updated_at: now
+      });
+      writeAudit_(ss, act.email, 'MERGE_STAFF', 'Staff', sourceId, {
+        targetStaffId: targetId,
+        movedLeaveRecords: movedLeaveRecords,
+        movedAliases: movedAliases,
+        movedUsers: movedUsers,
+        sourceDeactivated: true
+      }, reason, requestId);
+      bumpRevision_(ss, act.email);
+      return {
+        sourceStaffId: sourceId,
+        targetStaffId: targetId,
+        movedLeaveRecords: movedLeaveRecords,
+        movedAliases: movedAliases,
+        movedUsers: movedUsers
+      };
+    });
+  });
+}
+
 /* -------------------------------------------------------------------------- *
  * Units
  * -------------------------------------------------------------------------- */
