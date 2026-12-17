@@ -85,7 +85,7 @@
       staffId: initial.staffId || '', leaveTypeCode: initial.leaveTypeCode === 'UNAVAILABLE' ? '' : (initial.leaveTypeCode || ''),
       leaveSubtype: initial.leaveSubtype || '', startDate: initial.startDate || G.klTodayIso(), endDate: initial.endDate || G.klTodayIso(),
       durationType: initial.durationType || 'FULL_DAY', startTime: initial.startTime || '', endTime: initial.endTime || '',
-      approvalStatus: initial.approvalStatus || 'UNKNOWN', trackingStatus: initial.trackingStatus || 'ACTIVE',
+      approvalStatus: initial.approvalStatus || 'APPROVED', trackingStatus: initial.trackingStatus || 'ACTIVE',
       verificationStatus: initial.verificationStatus || 'MANUALLY_VERIFIED', sourceType: initial.sourceType || 'MANUAL',
       externalReference: initial.externalReference || '', restrictedNote: initial.restrictedNote || '', reason: ''
     });

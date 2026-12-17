@@ -111,6 +111,22 @@ function parseTimestampMs_(value) {
   return d.getTime();
 }
 
+
+/**
+ * Operational policy: every incoming e-Cuti notification is treated as approved/recorded leave
+ * unless it is an explicit rejection/cancellation notification or the policy setting is disabled.
+ * The original parser evidence remains preserved in Leave_Events.extracted_status.
+ */
+function effectiveIncomingApprovalStatus_(ss, parsed) {
+  const autoApproved = getSettingBool_(ss, 'email_auto_approve', true);
+  if (!autoApproved) return cleanUpper_(parsed.approvalStatus) || 'UNKNOWN';
+  const nt = cleanUpper_(parsed.notificationType);
+  if (nt === 'REJECTION_NOTIFICATION' || nt === 'CANCELLATION_NOTIFICATION') {
+    return cleanUpper_(parsed.approvalStatus) || 'UNKNOWN';
+  }
+  return 'APPROVED';
+}
+
 /**
  * Reconcile one parsed, validated, staff-matched notification against the leave database.
  * Returns { outcome, leaveId, eventId, resultCode, reviewItemId, reason }.
@@ -190,7 +206,17 @@ function reconcileParsedEmail_(ss, parsed, context) {
     return reconcileWithExistingRecord_(ss, exactCandidates[0], parsed, ctx, leaveTypes, calendar, allEvents, now, actor);
   }
 
-  // No exact candidate: overlapping different-range applications require review.
+  // No exact candidate: a unique existing active record that fully covers the notified
+  // date range (e.g. a single-day notification matching a multi-day whiteboard record)
+  // is linked to that record automatically. Truly overlapping different ranges go to review.
+  if (overlappingCandidates.length === 1) {
+    const cand = overlappingCandidates[0];
+    const candDates = getRecordActiveDates_(cand);
+    const covers = eventDates.every(function (d) { return candDates.indexOf(d) !== -1; });
+    if (covers) {
+      return reconcileWithExistingRecord_(ss, cand, parsed, ctx, leaveTypes, calendar, allEvents, now, actor);
+    }
+  }
   if (overlappingCandidates.length > 0) {
     return {
       outcome: 'REVIEW',
@@ -255,6 +281,7 @@ function reconcileParsedEmail_(ss, parsed, context) {
   // Create a new ACTIVE tracking record (automatic ingestion, no routine verification).
   const leaveId = newId_('LV');
   const eventId = newId_('EVT');
+  const effectiveApprovalStatus = effectiveIncomingApprovalStatus_(ss, parsed);
   const cancelled = [];
   const workingDays = countWorkingDays_(eventDates, calendar);
   const record = {
@@ -275,7 +302,7 @@ function reconcileParsedEmail_(ss, parsed, context) {
     working_days: workingDays,
     tracking_status: 'ACTIVE',
     notification_type: parsed.notificationType,
-    approval_status: parsed.approvalStatus,
+    approval_status: effectiveApprovalStatus,
     verification_status: 'AUTO_VALIDATED',
     source_type: 'GMAIL_AUTO',
     external_reference: clean_(parsed.externalReference),
@@ -303,7 +330,7 @@ function reconcileParsedEmail_(ss, parsed, context) {
     leaveType: record.leave_type_code,
     startDate: startDate,
     endDate: endDate,
-    approvalStatus: parsed.approvalStatus,
+    approvalStatus: effectiveApprovalStatus,
     notificationType: parsed.notificationType
   }, 'Automatic Gmail notification ingestion', ctx.requestId || '');
   return { outcome: 'CREATED', leaveId: leaveId, eventId: eventId, resultCode: 'RECORD_CREATED' };
@@ -343,7 +370,7 @@ function reconcileWithExistingRecord_(ss, record, parsed, ctx, leaveTypes, calen
     };
   }
 
-  const incomingStatus = cleanUpper_(parsed.approvalStatus) || 'UNKNOWN';
+  const incomingStatus = effectiveIncomingApprovalStatus_(ss, parsed);
   const existingStatus = cleanUpper_(record.approval_status) || 'UNKNOWN';
   const incomingType = cleanUpper_(parsed.notificationType);
   const notificationMs = parseTimestampMs_(parsed.notificationTimestamp) || Date.now();

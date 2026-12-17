@@ -312,6 +312,7 @@ const DEFAULT_SETTINGS_ = {
   working_days: { value: '[0,1,2,3,4]', data_type: 'json', description: 'Working days (0=Sunday .. 6=Saturday). Default Sunday-Thursday.' },
   weekend_days: { value: '[5,6]', data_type: 'json', description: 'Weekend days (0=Sunday .. 6=Saturday). Default Friday-Saturday.' },
   generic_leave_type_mapping: { value: '', data_type: 'string', description: 'Verified mapping for generic PERMOHONAN CUTI (e.g. AL). Empty until confirmed.' },
+  email_auto_approve: { value: 'true', data_type: 'boolean', description: 'Operational policy: treat every incoming e-Cuti notification as approved/recorded leave automatically (no secretariat approval step).' },
   default_language: { value: 'en', data_type: 'string', description: 'Default interface language (en or my).' },
   whiteboard_columns: { value: '["annual","medical","ctr","course","duty","other","status"]', data_type: 'json', description: 'Whiteboard columns enabled for display.' },
   enable_unverified_templates: { value: 'false', data_type: 'boolean', description: 'Enable rejection/cancellation/amendment templates after verification.' },

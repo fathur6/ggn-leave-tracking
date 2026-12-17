@@ -121,3 +121,13 @@ Fixes implemented and deployed:
 - New audited server function `mergeStaff(sourceStaffId, targetStaffId, reason)` (Secretariat/Super Admin) reassigns Leave_Records, Staff_Aliases and Users_Roles to the canonical active staff record, then retains the source record as inactive (never deletes). Exposed in Staff Directory UI as **Merge / reassign / Gabung / pindah** with confirmation, target selector, warning and audit reason.
 - Existing data repaired: duplicate staff `NORMAL` merged into active `NORMALA`; 2 whiteboard leave records reassigned; old record remains inactive with zero leave records. Verified: active staff = 18, active operational records = 60, orphan records not in active staff = 0.
 - Added automated test covering staff merge, record reassignment, inactive source retention, calendar canonical display name and audit log (total 88 tests passing). Translations now 639 keys per language.
+
+
+## 11. Operational simplification — every incoming e-Cuti email treated as approved/recorded leave — 2026-12-17
+
+Per secretariat direction: incoming E-Cuti emails are treated as leave that has already been approved and recorded externally; the module is for display and record-keeping only, with no secretariat approval step. Secretariat maintenance is limited to removing/cancelling leave (with audited restoration available for mistakes).
+Changes implemented and deployed:
+- New policy setting `email_auto_approve = true`. Reconciliation now writes incoming Gmail notifications as `approval_status = APPROVED` (and `tracking_status = ACTIVE`) immediately; original parser evidence (PENDING/SUPPORTED/UNKNOWN) remains preserved in `Leave_Events.extracted_status` and notification type for traceability. Explicit rejection/cancellation notifications remain exceptions.
+- Migration version 3 applied: normalised existing active records with UNKNOWN/PENDING/SUPPORTED statuses to APPROVED (53 records updated; active records after migration: 60, all APPROVED). Manual new entries default to APPROVED; physical whiteboard migration records are stored as APPROVED (verification provenance retained).
+- Notifications whose date range is fully contained in an existing unique active multi-day recorded leave (e.g. single-day email matching an existing whiteboard multi-day range) are linked automatically to that leave record instead of entering the review queue. Existing two overlapping open review items were linked and resolved (0 open review items; historical resolved rows preserved).
+- Review Queue remains only for genuine exceptions (unknown staff, invalid dates, unknown templates) — not for routine approvals. Cancellation/removal remains the normal secretariat maintenance action.

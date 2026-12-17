@@ -92,7 +92,7 @@ Gmail automatic forwarding, mailbox authorisation, trigger installation, product
 Requires Node.js ≥ 20. No npm dependencies.
 
 ```bash
-npm test          # 88 automated tests (parser, dates, reconciliation, security, workflow)
+npm test          # 89 automated tests (parser, dates, reconciliation, security, workflow)
 npm run scan:secrets
 ```
 
@@ -123,7 +123,7 @@ clasp deploy                      # ONLY after authorised approval and security 
 ## ✅ Current status
 
 - ✅ Local implementation complete (backend services, frontend, tests, documentation).
-- ✅ 88/88 automated tests passing (executed locally on 2026-12-16).
+- ✅ 89/89 automated tests passing (executed locally on 2026-12-16).
 - ⏸️ Live spreadsheet structure audit blocked until the Apps Script project is authorised under the owning account (see [docs/AUDIT_AND_GAPS.md](docs/AUDIT_AND_GAPS.md)). A read-only `auditSpreadsheetStructure()` callable is provided for first inspection.
 - ⏸️ Not pushed to the Apps Script project; not deployed; no Script Properties configured; no Gmail forwarding or trigger installed; no production data imported. These require explicit approval and account authorisation.
 

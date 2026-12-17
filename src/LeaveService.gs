@@ -199,7 +199,7 @@ function createLeaveRecord(payload) {
         if (!startTime || !endTime) throw appError_('VALIDATION_ERROR', 'Partial-day movement requires start and end time.');
         if (endTime <= startTime) throw appError_('VALIDATION_ERROR', 'End time must be after start time.');
       }
-      const approvalStatus = requireInArray_(cleanUpper_(p.approvalStatus || 'UNKNOWN'), APPROVAL_STATUSES_, 'Approval status');
+      const approvalStatus = requireInArray_(cleanUpper_(p.approvalStatus || 'APPROVED'), APPROVAL_STATUSES_, 'Approval status');
       const sourceType = requireInArray_(cleanUpper_(p.sourceType || 'MANUAL'), SOURCE_TYPES_, 'Source type');
       let verificationStatus = cleanUpper_(p.verificationStatus || (sourceType === 'GMAIL_AUTO' ? 'UNVERIFIED' : 'MANUALLY_VERIFIED'));
       if (VERIFICATION_STATUSES_.indexOf(verificationStatus) === -1) throw appError_('VALIDATION_ERROR', 'Verification status is not valid.');

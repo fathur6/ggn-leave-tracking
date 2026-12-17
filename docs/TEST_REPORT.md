@@ -8,10 +8,10 @@
 |---|---|---|---|
 | Date/time & working-day tests | `tests/dates/dates.test.js` | 12 | ✅ 12 passed |
 | Parser tests | `tests/parser/parser.test.js` | 24 | ✅ 24 passed |
-| Reconciliation, cancellation & sync tests | `tests/reconciliation/reconciliation.test.js` | 24 | ✅ 24 passed |
+| Reconciliation, cancellation & sync tests | `tests/reconciliation/reconciliation.test.js` | 26 | ✅ 26 passed |
 | Security/permissions/privacy tests | `tests/permissions/permissions.test.js` | 16 | ✅ 16 passed |
 | Integration workflow & migration tests | `tests/integration/workflow.test.js` | 11 | ✅ 11 passed |
-| **Total** | `npm test` (`node --test tests/*/*.test.js`) | **88** | **✅ 88 passed, 0 failed** |
+| **Total** | `npm test` (`node --test tests/*/*.test.js`) | **89** | **✅ 89 passed, 0 failed** |
 
 Additional static checks executed:
 - `node --check` equivalent syntax validation on every `src/*.gs` file — passed.

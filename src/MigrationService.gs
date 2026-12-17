@@ -11,6 +11,10 @@ const MIGRATIONS_ = [
   {
     version: '2',
     description: 'Amendment V2 data migration: derive approval/tracking dimensions and legacy status fields.'
+  },
+  {
+    version: '3',
+    description: 'Operational policy: treat incoming e-Cuti notifications and recorded leave as approved automatically; normalise pending/unknown statuses.'
   }
 ];
 
@@ -176,6 +180,38 @@ function runMigration2_(ss, actorEmail) {
   return { migratedRecords: migrated };
 }
 
+function runMigration3_(ss, actorEmail) {
+  // Ensure the policy setting exists
+  var settingsRows = readTable_(ss, 'Settings');
+  if (!settingsRows.some(function (r) { return clean_(r.setting_key) === 'email_auto_approve'; })) {
+    appendTableRow_(ss, 'Settings', {
+      setting_key: 'email_auto_approve',
+      setting_value: 'true',
+      data_type: 'boolean',
+      description: DEFAULT_SETTINGS_.email_auto_approve.description,
+      updated_by: actorEmail || 'system',
+      updated_at: nowIso_()
+    });
+  }
+  var rows = readTable_(ss, 'Leave_Records');
+  var updated = 0;
+  var now = nowIso_();
+  rows.forEach(function (r) {
+    if (isTruthy_(r.archived)) return;
+    var st = cleanUpper_(r.approval_status);
+    if (st === 'UNKNOWN' || st === 'PENDING' || st === 'SUPPORTED' || st === '') {
+      updateTableRow_(ss, 'Leave_Records', r.__row, {
+        approval_status: 'APPROVED',
+        updated_by: actorEmail || 'system',
+        updated_at: now,
+        version: (Number(r.version) || 1) + 1
+      });
+      updated++;
+    }
+  });
+  return { normalisedRecords: updated };
+}
+
 function runMigrationsInternal_(ss, actorEmail) {
   ensureTable_(ss, 'Schema_Migrations', TABLE_SCHEMAS_.Schema_Migrations);
   const appliedRows = readTable_(ss, 'Schema_Migrations');
@@ -194,6 +230,7 @@ function runMigrationsInternal_(ss, actorEmail) {
     try {
       if (migration.version === '1') result = runMigration1_(ss, actorEmail);
       else if (migration.version === '2') result = runMigration2_(ss, actorEmail);
+      else if (migration.version === '3') result = runMigration3_(ss, actorEmail);
       appendTableRow_(ss, 'Schema_Migrations', {
         migration_id: newId_('MIG'),
         migration_version: migration.version,
@@ -654,7 +691,7 @@ function processWhiteboardImport_(actor, payload, dryRun) {
         working_days: rec.workingDays,
         tracking_status: 'ACTIVE',
         notification_type: 'UNCLASSIFIED_NOTIFICATION',
-        approval_status: 'UNKNOWN',
+        approval_status: 'APPROVED',
         verification_status: 'UNVERIFIED',
         source_type: 'PHYSICAL_WHITEBOARD_MIGRATION',
         external_reference: '',

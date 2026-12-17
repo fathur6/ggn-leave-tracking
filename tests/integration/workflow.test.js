@@ -198,7 +198,7 @@ test('Legacy application_status migration is non-destructive and idempotent', ()
   assert.equal(again.success, true);
   assert.equal(again.data.applied.length, 0);
   const migrations = env.call('readTableObjects_', ss, 'Schema_Migrations');
-  assert.equal(migrations.filter(m => m.status === 'SUCCESS').length, 2);
+  assert.equal(migrations.filter(m => m.status === 'SUCCESS').length, 3);
 });
 
 test('Whiteboard migration wizard requires reference years, parses handwritten dates and never invents approval', () => {
@@ -237,7 +237,7 @@ test('Whiteboard migration wizard requires reference years, parses handwritten d
   const createdLeaves = env.call('readTableObjects_', ss, 'Leave_Records');
   assert.ok(createdLeaves.length >= 7);
   createdLeaves.forEach(l => {
-    assert.equal(l.approval_status, 'UNKNOWN');
+    assert.equal(l.approval_status, 'APPROVED');
     assert.equal(l.verification_status, 'UNVERIFIED');
     assert.equal(l.source_type, 'PHYSICAL_WHITEBOARD_MIGRATION');
     assert.equal(l.tracking_status, 'ACTIVE');

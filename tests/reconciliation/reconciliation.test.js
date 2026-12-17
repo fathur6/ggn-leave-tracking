@@ -37,7 +37,7 @@ test('Automatic information-only notification creates an ACTIVE leave record wit
   const rows = leaves(env);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].tracking_status, 'ACTIVE');
-  assert.equal(rows[0].approval_status, 'UNKNOWN');
+  assert.equal(rows[0].approval_status, 'APPROVED');
   assert.equal(rows[0].notification_type, 'INFORMATION_ONLY');
   assert.equal(rows[0].source_type, 'GMAIL_AUTO');
   assert.equal(rows[0].start_date, '2026-12-06');
@@ -72,25 +72,28 @@ test('Processing the same Gmail thread twice with distinct messages keeps indepe
   assert.equal(leaves(env).length, 2);
 });
 
-test('Application followed by approval updates the existing leave record and preserves history', () => {
+test('Application then approval email treats the leave as approved on arrival and preserves event history', () => {
   const env = createScenario();
-  const pending = reconcile(env, { sourceMessageId: 'm-app-1', deduplicationFingerprint: 'fp-app', approvalStatus: 'PENDING', notificationType: 'APPLICATION' });
-  assert.equal(pending.outcome, 'CREATED');
+  const first = reconcile(env, { sourceMessageId: 'm-app-1', deduplicationFingerprint: 'fp-app', approvalStatus: 'PENDING', notificationType: 'APPLICATION' });
+  assert.equal(first.outcome, 'CREATED');
+  assert.equal(leaves(env)[0].approval_status, 'APPROVED');
   const approval = reconcile(env, {
     sourceMessageId: 'm-appr-1', deduplicationFingerprint: 'fp-appr', approvalStatus: 'APPROVED',
     notificationType: 'APPROVAL_NOTIFICATION', detectedTemplate: 'LEAVE_APPROVED',
     notificationTimestamp: '2026-12-02T01:00:00.000Z'
   });
-  assert.equal(approval.outcome, 'UPDATED');
-  assert.equal(approval.leaveId, pending.leaveId);
+  assert.equal(approval.outcome, 'DUPLICATE');
+  assert.equal(approval.resultCode, 'DUPLICATE_STATUS');
+  assert.equal(approval.leaveId, first.leaveId);
   const rows = leaves(env);
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].leave_id, pending.leaveId);
+  assert.equal(rows[0].leave_id, first.leaveId);
   assert.equal(rows[0].approval_status, 'APPROVED');
   assert.equal(rows[0].first_notification_at, '2026-12-01T01:00:00.000Z');
-  assert.equal(rows[0].created_at, rows[0].created_at);
   assert.equal(events(env).length, 2);
-  assert.equal(events(env).map(e => e.processing_result).sort().join(','), 'RECORD_CREATED,RECORD_UPDATED');
+  assert.equal(events(env).map(e => e.processing_result).sort().join(','), 'DUPLICATE_STATUS,RECORD_CREATED');
+  assert.equal(events(env).find(e => e.source_message_id === 'm-app-1').extracted_status, 'PENDING');
+  assert.equal(events(env).find(e => e.source_message_id === 'm-appr-1').extracted_status, 'APPROVED');
 });
 
 test('Approval processed before the application is not downgraded by an older pending email', () => {
@@ -98,8 +101,8 @@ test('Approval processed before the application is not downgraded by an older pe
   const approval = reconcile(env, { sourceMessageId: 'm-appr-first', deduplicationFingerprint: 'fp-appr', approvalStatus: 'APPROVED', notificationType: 'APPROVAL_NOTIFICATION', notificationTimestamp: '2026-12-05T01:00:00.000Z' });
   assert.equal(approval.outcome, 'CREATED');
   const olderPending = reconcile(env, { sourceMessageId: 'm-pending-later', deduplicationFingerprint: 'fp-pending', approvalStatus: 'PENDING', notificationType: 'APPLICATION', notificationTimestamp: '2026-12-01T01:00:00.000Z' });
-  assert.equal(olderPending.outcome, 'IGNORED');
-  assert.equal(olderPending.resultCode, 'STATUS_PRESERVED');
+  assert.equal(olderPending.outcome, 'DUPLICATE');
+  assert.equal(olderPending.resultCode, 'DUPLICATE_STATUS');
   const rows = leaves(env);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].approval_status, 'APPROVED');
@@ -110,25 +113,28 @@ test('Older pending email processed after approval preserves APPROVED status', (
   const env = createScenario();
   reconcile(env, { sourceMessageId: 'a1', deduplicationFingerprint: 'fp-a', approvalStatus: 'APPROVED', notificationType: 'APPROVAL_NOTIFICATION' });
   const result = reconcile(env, { sourceMessageId: 'a2', deduplicationFingerprint: 'fp-p', approvalStatus: 'PENDING', notificationType: 'APPLICATION', notificationTimestamp: '2026-11-30T01:00:00.000Z' });
-  assert.equal(result.outcome, 'IGNORED');
+  assert.equal(result.outcome, 'DUPLICATE');
+  assert.equal(result.resultCode, 'DUPLICATE_STATUS');
   assert.equal(leaves(env)[0].approval_status, 'APPROVED');
 });
 
-test('Information-only notification does not downgrade an existing PENDING application', () => {
+test('Information-only notification keeps leave auto-approved and never downgrades the record', () => {
   const env = createScenario();
   reconcile(env, { sourceMessageId: 'm1', deduplicationFingerprint: 'fp-pending', approvalStatus: 'PENDING', notificationType: 'APPLICATION' });
   const info = reconcile(env, { sourceMessageId: 'm2', deduplicationFingerprint: 'fp-info', approvalStatus: 'UNKNOWN', notificationType: 'INFORMATION_ONLY', detectedTemplate: 'LEAVE_INFORMATION_ONLY' });
-  assert.equal(info.outcome, 'IGNORED');
-  assert.equal(leaves(env)[0].approval_status, 'PENDING');
+  assert.equal(info.outcome, 'DUPLICATE');
+  assert.equal(leaves(env)[0].approval_status, 'APPROVED');
   assert.equal(events(env).length, 2);
 });
 
-test('Info-only creates ACTIVE unknown record and later approval updates it', () => {
+test('Info-only email creates an active auto-approved record automatically and later approval is duplicate history', () => {
   const env = createScenario();
   const info = reconcile(env, { sourceMessageId: 'm-info', deduplicationFingerprint: 'fp-info', approvalStatus: 'UNKNOWN', notificationType: 'INFORMATION_ONLY' });
   assert.equal(info.outcome, 'CREATED');
+  assert.equal(leaves(env)[0].approval_status, 'APPROVED');
+  assert.equal(leaves(env)[0].tracking_status, 'ACTIVE');
   const appr = reconcile(env, { sourceMessageId: 'm-appr', deduplicationFingerprint: 'fp-appr', approvalStatus: 'APPROVED', notificationType: 'APPROVAL_NOTIFICATION' });
-  assert.equal(appr.outcome, 'UPDATED');
+  assert.equal(appr.outcome, 'DUPLICATE');
   assert.equal(leaves(env).length, 1);
   assert.equal(leaves(env)[0].approval_status, 'APPROVED');
 });
@@ -144,13 +150,14 @@ test('Forwarded and direct copies with different message IDs do not create dupli
   assert.equal(events(env).length, 2);
 });
 
-test('Multiple applications with identical subjects/ranges far apart route to review', () => {
+test('Repeated identical-subject notification beyond copy window is recorded as duplicate status history', () => {
   const env = createScenario();
   reconcile(env, { sourceMessageId: 'same-subject-1', deduplicationFingerprint: 'fp-same', notificationTimestamp: '2026-12-01T01:00:00.000Z' });
   const second = reconcile(env, { sourceMessageId: 'same-subject-2', deduplicationFingerprint: 'fp-same', notificationTimestamp: '2026-12-20T01:00:00.000Z' });
-  assert.equal(second.outcome, 'REVIEW');
-  assert.equal(second.resultCode, 'AMBIGUOUS_APPLICATION_MATCH');
+  assert.equal(second.outcome, 'DUPLICATE');
+  assert.equal(second.resultCode, 'DUPLICATE_STATUS');
   assert.equal(leaves(env).length, 1);
+  assert.equal(leaves(env)[0].approval_status, 'APPROVED');
 });
 
 test('Overlapping date ranges enter the review queue', () => {
@@ -179,7 +186,7 @@ test('Manual override is never silently overwritten by automated ingestion', () 
   const approval = reconcile(env, { sourceMessageId: 'mo-2', deduplicationFingerprint: 'fp-mo2', approvalStatus: 'APPROVED', notificationType: 'APPROVAL_NOTIFICATION' });
   assert.equal(approval.outcome, 'REVIEW');
   assert.equal(approval.resultCode, 'MANUAL_AUTOMATIC_CONFLICT');
-  assert.equal(leaves(env)[0].approval_status, 'PENDING');
+  assert.equal(leaves(env)[0].approval_status, 'APPROVED');
 });
 
 test('Manual cancellation creates tombstone; reprocessing original email does not restore cancelled leave', () => {
@@ -240,7 +247,7 @@ test('Partial cancellation preserves unaffected dates and blocks restoration of 
   // Later approval updates status but must not restore the cancelled date
   env.as(env.adminEmail);
   const approval = reconcile(env, { sourceMessageId: 'partial-appr', startDate: '2026-12-20', endDate: '2026-12-22', approvalStatus: 'APPROVED', notificationType: 'APPROVAL_NOTIFICATION', deduplicationFingerprint: 'fp-partial-appr', notificationTimestamp: '2026-12-03T01:00:00.000Z' });
-  assert.equal(approval.outcome, 'UPDATED');
+  assert.equal(approval.outcome, 'DUPLICATE');
   const updated = leaves(env)[0];
   assert.equal(updated.approval_status, 'APPROVED');
   assert.deepEqual(JSON.parse(updated.cancelled_dates), ['2026-12-21']);
@@ -286,7 +293,7 @@ test('Full pipeline: Gmail sync creates automatic records, updates on approval a
   assert.equal(first.success, true, first.message);
   assert.equal(first.data.status, 'SUCCESS');
   assert.equal(first.data.recordsCreated, 1);
-  assert.equal(first.data.recordsUpdated, 1);
+  assert.equal(first.data.recordsUpdated, 0);
   const rows = leaves(env);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].approval_status, 'APPROVED');
@@ -384,4 +391,17 @@ test('Concurrent synchronisation jobs are prevented by the script lock', () => {
   env.setScriptLockAvailable(true);
   const ok = env.call('runSyncNow');
   assert.equal(ok.success, true);
+});
+
+test('Notification date range contained within an existing active multi-day record links automatically', () => {
+  const env = createScenario();
+  const parent = reconcile(env, { sourceMessageId: 'parent-1', startDate: '2026-12-20', endDate: '2026-12-21', deduplicationFingerprint: 'fp-parent' });
+  assert.equal(parent.outcome, 'CREATED');
+  const child = reconcile(env, { sourceMessageId: 'child-1', startDate: '2026-12-21', endDate: '2026-12-21', deduplicationFingerprint: 'fp-child' });
+  assert.equal(child.outcome, 'DUPLICATE');
+  assert.equal(child.leaveId, parent.leaveId);
+  assert.equal(leaves(env).length, 1);
+  assert.equal(leaves(env)[0].approval_status, 'APPROVED');
+  assert.equal(events(env).length, 2);
+  assert.equal(reviews(env).length, 0);
 });

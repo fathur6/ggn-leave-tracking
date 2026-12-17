@@ -14,7 +14,7 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 - Review queue with confirm staff / create alias / correct dates / classify category / confirm status / merge / link / reject / reprocess / notes.
 - Bilingual EN | MY dictionary with 639 keys per language and persistent user preference.
 - GGN-aligned UI tokens, Manrope/JetBrains Mono typography, sidebar/topbar patterns reused from the reference `ggn-management-dashboard` conventions.
-- Automated Node test suite: 88 tests across parser, dates, reconciliation, permissions/security and integration workflow, using in-memory GAS mocks and synthetic fixtures.
+- Automated Node test suite: 89 tests across parser, dates, reconciliation, permissions/security and integration workflow, using in-memory GAS mocks and synthetic fixtures.
 - Documentation pack: architecture, database schema, email parser, security, deployment/rollback, secretariat guide, user guide, test report, integration specification, audit findings and implementation checklist.
 
 ### Security
