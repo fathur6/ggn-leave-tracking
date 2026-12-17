@@ -144,3 +144,12 @@ Per request, an archived bundle of old e-Cuti notification emails (pre-automatio
 - Production audit trail updated: 17 `CREATE_LEAVE_RECORD`, 9 `SAVE_STAFF_ALIAS`, and 1 summary `ARCHIVE_IMPORT_LEAVE_RECORDS` audit entry; `data_revision` incremented.
 - Post-import verification: active leave records 77 (7 archived duplicates), leave events 74, staff aliases 18, active staff 18, orphan active records 0, overlapping same-staff active record pairs 0. Deployed UI whiteboard verified to display imported records.
 - Private pre-import data snapshot and import manifest kept outside the public repository for rollback/audit purposes.
+
+
+## 13. Staff directory enrichment — designation and official email — 2026-12-17
+
+Per request, staff designation and email fields were populated directly in the production Staff sheet from the official UniSZA Staff Directory for Pusat Pengajian Siswazah (PPS, `kodjab=28`, portal.unisza.edu.my). No production names or email addresses are recorded in this repository.
+- 18 active staff records updated with official designation and `@unisza.edu.my` email address; existing email for one staff member matched the official directory and was retained.
+- The inactive duplicate staff row was left untouched; no staff identities, units, display order, aliases or leave records were changed.
+- 18 `UPDATE_STAFF` audit records written with old/new designation and email values and source reference; `data_revision` incremented.
+- Verified directly from a fresh sheet read and in the deployed Staff Directory UI: all 18 active staff now show designation and email; duplicate/blank active email count 0. Private pre-update backup kept outside the repository.
