@@ -33,6 +33,12 @@ test('Admin-only Add Leave button and modal are wired on the whiteboard with Rec
   assert.ok((app.split(addButtonPattern).length - 1) >= 2, 'whiteboard and calendar should both have the admin-only Add Leave button');
   assert.ok((app.split('<Modal title={t(\'records.createTitle\')} size="lg" onClose={function () { setAddOpen(false); }}>').length - 1) >= 2, 'whiteboard and calendar should both open the Add Leave modal');
   assert.ok(app.includes("function CalendarView(props)"));
+  assert.ok(app.includes('function RotatingDayEvents(props)'));
+  assert.ok(app.includes('evs.length > 3 ? ('));
+  assert.ok(app.includes('CAL_ROTATE_ROW_H'));
+  const embed = fs.readFileSync(path.join(root, 'src', 'CalendarEmbed.html'), 'utf8');
+  assert.ok(embed.includes('.day-events.rotating'));
+  assert.ok(embed.includes('startEventRotation'));
   assert.ok(app.includes("onSaved={function () { setAddOpen(false); props.notify('success', t('records.recordSaved')); setTick(function (x) { return x + 1; }); }}"));
   assert.ok(app.includes("G.safeStorageGet('ggn_lt_lang_pref', '')"));
   assert.ok(app.includes("return G.translate(key, lang || 'my', vars);"));

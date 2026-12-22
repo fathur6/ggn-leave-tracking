@@ -156,15 +156,18 @@
         white-space: nowrap;
       }
       .day-events { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+      .day-events.rotating { height: 58px; overflow: hidden; }
+      .day-events-track { display: flex; flex-direction: column; gap: 2px; transition: transform 550ms cubic-bezier(0.4, 0, 0.2, 1); }
       .event-chip {
         display: block;
         overflow: hidden;
+        height: 18px;
         padding: 2px 4px;
         border: 1px solid;
         border-radius: 4px;
         font-size: 9px;
         font-weight: 700;
-        line-height: 1.2;
+        line-height: 12px;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
@@ -397,22 +400,49 @@
             }
 
             if (events.length) {
-              var list = el('div', 'day-events');
-              events.slice(0, 3).forEach(function (event) {
+              var rotating = events.length > 3;
+              var list = el('div', rotating ? 'day-events rotating' : 'day-events');
+              var track = null;
+              if (rotating) {
+                track = el('div', 'day-events-track');
+                track.dataset.offset = '0';
+                track.dataset.max = String(events.length - 3);
+                list.appendChild(track);
+              }
+              var chipHost = rotating ? track : list;
+              var shown = rotating ? events : events.slice(0, 3);
+              shown.forEach(function (event) {
                 var label = lang === 'my' ? event.labelMy : event.labelEn;
                 var shortName = String(event.staffDisplayName || '').split(' ').slice(0, 2).join(' ');
                 var chip = el('span', 'event-chip', shortName + ' · ' + (label || ''));
                 chip.dataset.colour = event.colourToken || 'slate';
                 if (event.pending) chip.classList.add('pending');
                 chip.title = [event.staffDisplayName, label, event.pending ? t.pending : ''].filter(Boolean).join(' · ');
-                list.appendChild(chip);
+                chipHost.appendChild(chip);
               });
-              if (events.length > 3) list.appendChild(el('span', 'more-events', '+' + (events.length - 3)));
               cell.appendChild(list);
             }
             grid.appendChild(cell);
           });
+          startEventRotation();
           return data;
+        }
+
+        var rotationTimer = null;
+        function startEventRotation() {
+          if (rotationTimer) { clearInterval(rotationTimer); rotationTimer = null; }
+          var tracks = daysEl.querySelectorAll('.day-events-track');
+          if (!tracks.length) return;
+          if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          rotationTimer = setInterval(function () {
+            tracks.forEach(function (track) {
+              var max = Number(track.dataset.max) || 0;
+              var current = Number(track.dataset.offset) || 0;
+              var next = current >= max ? 0 : current + 1;
+              track.dataset.offset = String(next);
+              track.style.transform = 'translateY(-' + (next * 20) + 'px)';
+            });
+          }, 2800);
         }
 
         function render() {

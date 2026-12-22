@@ -7,6 +7,7 @@ All notable changes are documented here. Format follows Keep a Changelog; versio
 ### Added / Changed
 - Two-level access model (`ADMIN` / `USER`); active staff emails auto-provisioned as linked Normal User accounts; leave add/edit/cancel/restore and administration restricted to Admin.
 - Whiteboard and Leave Calendar **Add Leave / Tambah Cuti** buttons for Admin open the leave entry popup; saving closes it and displays **Record Saved**.
+- Calendar day cells with more than 3 records auto-rotate hidden leave chips so every staff member with leave that day is shown.
 - Default interface language set to **MY** (configurable in Settings); explicit language preference persists separately.
 - Staff Directory designation/email enrichment and manual historical e-Cuti archive import (operational data, not stored in repo).
 - Automated suite expanded to 94 tests; production deployment updated through version 22.

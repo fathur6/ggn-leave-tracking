@@ -927,6 +927,39 @@
   /* ====================================================================== *
    * Leave calendar
    * ====================================================================== */
+  const CAL_ROTATE_ROW_H = 22;
+  function RotatingDayEvents(props) {
+    const { lang } = useT();
+    const events = props.events || [];
+    const maxOffset = Math.max(0, events.length - 3);
+    const [offset, setOffset] = useState(0);
+    useEffect(function () {
+      setOffset(0);
+      if (maxOffset <= 0) return undefined;
+      const reduceMotion = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduceMotion) return undefined;
+      const id = setInterval(function () {
+        setOffset(function (current) { return current >= maxOffset ? 0 : current + 1; });
+      }, 2800);
+      return function () { clearInterval(id); };
+    }, [maxOffset, events.length]);
+    return (
+      <div className="mt-1 overflow-hidden" style={{ height: '62px' }} aria-live="off">
+        <div className="space-y-1" style={{ transform: 'translateY(-' + (offset * CAL_ROTATE_ROW_H) + 'px)', transition: 'transform 550ms cubic-bezier(0.4, 0, 0.2, 1)' }}>
+          {events.map(function (ev) {
+            const c = G.colour(ev.colourToken);
+            const label = ev.staffDisplayName.split(' ').slice(0, 2).join(' ') + ' · ' + G.itemLabel(ev, lang);
+            return (
+              <span key={ev.leaveId} onClick={function (e) { e.stopPropagation(); props.openRecord(ev.leaveId); }} title={ev.staffDisplayName + ' · ' + G.itemLabel(ev, lang)} className={'block h-[18px] truncate rounded border px-1 text-[9px] font-bold leading-[16px] ' + c.badge + (ev.pending ? ' border-dashed' : '')}>
+                {label}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   function CalendarView(props) {
     const { t, lang } = useT();
     const { params, setParams, boot } = props;
@@ -1033,11 +1066,12 @@
                           </div>
                           {day.holiday ? <p className="truncate text-[9px] font-semibold text-amber-800" title={lang === 'my' ? day.holidayNameMy : day.holidayNameEn}>{lang === 'my' ? day.holidayNameMy : day.holidayNameEn}</p> : null}
                           <div className="mt-1 space-y-1">
-                            {evs.slice(0, 3).map(function (ev) {
+                            {evs.length > 3 ? (
+                              <RotatingDayEvents key={day.date} events={evs} openRecord={props.openRecord} />
+                            ) : evs.map(function (ev) {
                               const c = G.colour(ev.colourToken);
                               return <span key={ev.leaveId} onClick={function (e) { e.stopPropagation(); props.openRecord(ev.leaveId); }} className={'block truncate rounded border px-1 py-0.5 text-[9px] font-bold ' + c.badge + (ev.pending ? ' border-dashed' : '')}>{ev.staffDisplayName.split(' ').slice(0, 2).join(' ')} · {G.itemLabel(ev, lang)}</span>;
                             })}
-                            {evs.length > 3 ? <span className="block text-[9px] font-bold text-slate-500">+{evs.length - 3}</span> : null}
                           </div>
                         </button>
                       );

@@ -198,3 +198,12 @@ Per follow-up request, added the Admin-only **Tambah Cuti / Add Leave** button t
 - Code pushed to Apps Script; production deployment updated to version 23.
 - Verified live as Normal User: calendar renders in MY with no Add Leave button. Verified Admin code path in local mock-server UI harness: Tambah Cuti appears in calendar header, modal opens, saving closes it and shows **Record Saved** (no production test record created).
 - Automated tests 94/94 passed (source assertions for both whiteboard and calendar Add Leave buttons); Babel React transform and secret scan passed.
+
+
+## 19. Rotating day leave chips for busy calendar days — 2026-12-22
+
+Per request, calendar day cells with more than three leave/movement records no longer truncate to a static `+N` indicator:
+- Main Leave Calendar month grid: added `RotatingDayEvents` component that renders three fixed 18px chips at a time and every 2.8 seconds smoothly translates the list to bring the next record into view, cycling through every staff member with leave that day. Respects `prefers-reduced-motion` by disabling automatic motion.
+- Embedded Leave Calendar (`CalendarEmbed.html`): same three-visible-row rotation implemented in vanilla JS/CSS with a shared interval; cells with 3 or fewer records remain static.
+- Code pushed to Apps Script; production deployment updated to version 24.
+- Verified with local UI harness using a synthetic day containing 4 records: rotating track rendered, transform advanced to reveal the fourth record, all names included in track; Babel compile, CalendarEmbed syntax check, `npm test` 94/94 and secret scan passed.
