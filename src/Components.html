@@ -15,7 +15,7 @@
     return text;
   }
 
-  const LangCtx = createContext({ lang: 'en', t: function (k) { return translate(k, 'en'); } });
+  const LangCtx = createContext({ lang: 'my', t: function (k) { return translate(k, 'my'); } });
   function useT() { return useContext(LangCtx); }
 
   const COLOURS = {
@@ -91,7 +91,7 @@
     if (!iso) return '';
     const p = parseIso(iso);
     if (!p) return iso;
-    return translate('month.' + p.m, lang || 'en') + ' ' + p.y;
+    return translate('month.' + p.m, lang || 'my') + ' ' + p.y;
   }
   function formatDateTime(iso, lang) {
     if (!iso) return '';

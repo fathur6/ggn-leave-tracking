@@ -179,3 +179,14 @@ Follow-up issue: an active staff member with a valid Staff Directory email could
 ## 16. Role assignment adjustment — two Admins, all other users Normal User — 2026-12-17
 
 Per principal direction, the second designated owner account was promoted from Normal User to Admin in production `Users_Roles`. The authorised Admin accounts are now the designated leave admin and the designated owner account; all remaining active accounts (19 active users total) are `USER` (Normal User). Production audit entry `UPDATE_USER_ROLE` and data revision increment recorded. No code or deployment change was required.
+
+
+## 17. Whiteboard Add Leave button and MY default language — 2026-12-22
+
+Per request:
+- Added Admin-only **Add Leave / Tambah Cuti** button to the Digital Whiteboard filter bar. Clicking opens the existing leave entry modal (staff, leave category, subtype, dates, duration, approval/verification/source, official reference, restricted note). The button is hidden for Normal User accounts and server-side `createLeaveRecord` still enforces `MANAGE_LEAVE`.
+- Saving from the modal closes the popup, refreshes the whiteboard and shows the status prompt **Record Saved**. The Leave Records page add button/title uses the same Add Leave / Tambah Cuti flow.
+- Default interface language changed to **MY** in code defaults, bootstrap fallback, HTML language metadata and production Settings (`default_language=my`). Language preference now uses an explicit preference key (`ggn_lt_lang_pref`) instead of auto-persisting the old default, so existing browsers receive MY by default until they explicitly choose EN/MY.
+- Code pushed to Apps Script and production deployment updated to version 22. Production Settings audit entry and data revision recorded.
+- Verified live as Normal User: whiteboard renders in Bahasa Malaysia, Add Leave button absent. Verified actual frontend code in a local mock-server harness as Admin: Tambah Cuti opens the modal, saving closes it and displays **Record Saved** without creating a production leave record.
+- Automated tests expanded to 94 (default MY/configurability; Admin-only Add Leave modal wiring and Record Saved; Babel React compilation passed); `npm test` 94/94 passed; secret scan passed.

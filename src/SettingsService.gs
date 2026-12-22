@@ -51,7 +51,7 @@ function getBootstrapData() {
       void configuredRoles;
     } catch (e) { /* leave types may not be migrated yet */ }
     base.settings = {
-      default_language: getSettingString_(ss, 'default_language', 'en'),
+      default_language: getSettingString_(ss, 'default_language', 'my'),
       dashboard_refresh_seconds: getSettingNumber_(ss, 'dashboard_refresh_seconds', 60),
       office_display_refresh_seconds: getSettingNumber_(ss, 'office_display_refresh_seconds', 60),
       stale_after_minutes: getSettingNumber_(ss, 'stale_after_minutes', 30),

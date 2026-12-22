@@ -13,7 +13,7 @@ For the PPS Leave Admin (`ADMIN` role). Normal users (`USER`) have read-only acc
    - Unresolved exceptions badge / Review Queue
    - Last successful sync + freshness (stale warning if sync has a gap)
 3. Open **Review Queue** if the badge shows exceptions.
-4. Open **Digital Whiteboard** for the operational board; use **Office Display Mode** on the PPS monitor if needed (privacy-filtered, no medical details, auto-refreshes, Esc exits).
+4. Open **Digital Whiteboard** for the operational board; use **Office Display Mode** on the PPS monitor if needed (privacy-filtered, no medical details, auto-refreshes, Esc exits). Admin can use **Add Leave / Tambah Cuti** directly from the whiteboard filter bar; saving closes the popup with **Record Saved**.
 
 No routine confirmation is needed for standard unambiguous notifications, including bilingual information-only notifications. They appear as active records with a pending/unconfirmed indicator.
 

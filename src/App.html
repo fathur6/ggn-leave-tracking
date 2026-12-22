@@ -563,6 +563,8 @@
   function WhiteboardView(props) {
     const { t, lang } = useT();
     const { params, setParams, boot } = props;
+    const canManageLeave = boot.permissions.indexOf('MANAGE_LEAVE') !== -1;
+    const [addOpen, setAddOpen] = useState(false);
     const [filters, setFilters] = useState({
       month: params.month || '', fromDate: params.fromDate || '', toDate: params.toDate || '', unitId: params.unitId || '',
       leaveTypeCode: params.leaveTypeCode || '', statusFilter: params.statusFilter || 'ALL', search: params.search || ''
@@ -653,6 +655,7 @@
           <Card className="p-4">
             <SectionTitle title={t('whiteboard.filters')} subtitle={t('whiteboard.clickDateHint')} actions={
               <div className="flex flex-wrap gap-2">
+                {canManageLeave ? <Button variant="primary" size="sm" icon="plus" onClick={function () { setAddOpen(true); }}>{t('records.addManual')}</Button> : null}
                 <Button variant="secondary" size="sm" icon="filter" onClick={applyFilters}>{t('common.apply')}</Button>
                 <Button variant="ghost" size="sm" onClick={clearFilters}>{t('common.reset')}</Button>
                 <Button variant="dark" size="sm" icon="fullscreen" onClick={enterOfficeMode}>{t('whiteboard.office.display')}</Button>
@@ -742,6 +745,14 @@
             </div>
             {!officeMode ? <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-[11px] text-slate-500 no-print"><span>{data.staffCount} {t('common.staff')}</span><span>{t('whiteboard.clickDateHint')}</span></div> : null}
           </Card>
+        ) : null}
+        {addOpen ? (
+          <Modal title={t('records.createTitle')} size="lg" onClose={function () { setAddOpen(false); }}>
+            <LeaveRecordForm
+              onCancel={function () { setAddOpen(false); }}
+              onSaved={function () { setAddOpen(false); props.notify('success', t('records.recordSaved')); setTick(function (x) { return x + 1; }); }}
+            />
+          </Modal>
         ) : null}
       </div>
     );
@@ -1950,7 +1961,7 @@
         working_days: s.working_days ? JSON.parse(s.working_days.value || '[0,1,2,3,4]') : [0,1,2,3,4],
         weekend_days: s.weekend_days ? JSON.parse(s.weekend_days.value || '[5,6]') : [5,6],
         generic_leave_type_mapping: s.generic_leave_type_mapping ? s.generic_leave_type_mapping.value : '',
-        default_language: s.default_language ? s.default_language.value : 'en',
+        default_language: s.default_language ? s.default_language.value : 'my',
         whiteboard_columns: s.whiteboard_columns ? JSON.parse(s.whiteboard_columns.value || '["annual","medical","ctr","course","duty","other","status"]') : ['annual','medical','ctr','course','duty','other','status'],
         enable_unverified_templates: s.enable_unverified_templates ? s.enable_unverified_templates.value === 'true' : false
       });
@@ -2089,7 +2100,7 @@
                 <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">{t('settings.general.whiteboardColumns')}</p>
                 <div className="flex flex-wrap gap-3">{WB_COLUMNS.map(function (c) { return <Checkbox key={c.key} checked={(form.whiteboard_columns || []).indexOf(c.key) !== -1} onChange={function () { toggleArr('whiteboard_columns', c.key); }} label={t(c.labelKey)} />; })}</div>
               </div>
-              <Field label={t('settings.general.defaultLanguage')}><Select value={form.default_language} onChange={function (e) { setF('default_language', e.target.value); }}><option value="en">English</option><option value="my">Bahasa Malaysia</option></Select></Field>
+              <Field label={t('settings.general.defaultLanguage')}><Select value={form.default_language} onChange={function (e) { setF('default_language', e.target.value); }}><option value="my">Bahasa Malaysia</option><option value="en">English</option></Select></Field>
               <Field label={t('settings.general.genericMapping')} hint={t('settings.general.genericMappingHelp')}><Select value={form.generic_leave_type_mapping} onChange={function (e) { setF('generic_leave_type_mapping', e.target.value); }}><option value="">— Cuti / Leave (UNKNOWN) —</option>{data.leaveTypes.filter(function (lt) { return lt.active; }).map(function (lt) { return <option key={lt.code} value={lt.code}>{lt.code} — {lang === 'my' ? lt.name_my : lt.name_en}</option>; })}</Select></Field>
               <Field label={t('settings.general.dashboardRefresh')}><TextInput type="number" min="15" value={form.dashboard_refresh_seconds} onChange={function (e) { setF('dashboard_refresh_seconds', e.target.value); }} /></Field>
               <Field label={t('settings.general.officeRefresh')}><TextInput type="number" min="15" value={form.office_display_refresh_seconds} onChange={function (e) { setF('office_display_refresh_seconds', e.target.value); }} /></Field>
@@ -2354,22 +2365,27 @@
     const [loading, setLoading] = useState(true);
     const [fatal, setFatal] = useState('');
     const [route, setRoute] = useState(parseHash());
-    const [lang, setLang] = useState(function () { return G.safeStorageGet('ggn_lt_lang', '') || ''; });
+    const [lang, setLang] = useState(function () { return G.safeStorageGet('ggn_lt_lang_pref', '') || ''; });
     const [refreshToken, setRefreshToken] = useState(0);
     const [revisionInfo, setRevisionInfo] = useState(null);
     const [toast, setToast] = useState(null);
     const [navOpen, setNavOpen] = useState(false);
     const [errorBanner, setErrorBanner] = useState('');
     const toastTimer = useRef(null);
-    const t = useCallback(function (key, vars) { return G.translate(key, lang || 'en', vars); }, [lang]);
-    const langCtx = useMemo(function () { return { lang: lang || 'en', t: t }; }, [lang, t]);
+    const t = useCallback(function (key, vars) { return G.translate(key, lang || 'my', vars); }, [lang]);
+    const langCtx = useMemo(function () { return { lang: lang || 'my', t: t }; }, [lang, t]);
+    function chooseLang(value) {
+      setLang(value);
+      G.safeStorageSet('ggn_lt_lang_pref', value);
+      document.documentElement.lang = value === 'my' ? 'ms' : 'en';
+    }
 
     const loadBootstrap = useCallback(function (silent) {
       if (!silent) setLoading(true);
       G.callServer('getBootstrapData').then(function (data) {
         setBoot(data);
         setFatal('');
-        if (!lang && data.settings && data.settings.default_language) setLang(data.settings.default_language);
+        if (!lang) setLang((data.settings && data.settings.default_language) || 'my');
       }).catch(function (err) {
         setFatal(errText(err, t));
       }).finally(function () { setLoading(false); });
@@ -2392,7 +2408,7 @@
         if (historyPop && typeof historyPop.remove === 'function') { try { historyPop.remove(); } catch (e) {} }
       };
     }, []);
-    useEffect(function () { if (lang) { G.safeStorageSet('ggn_lt_lang', lang); document.documentElement.lang = lang === 'my' ? 'ms' : 'en'; } }, [lang]);
+    useEffect(function () { if (lang) { document.documentElement.lang = lang === 'my' ? 'ms' : 'en'; } }, [lang]);
     useEffect(function () {
       if (!boot || !boot.initialized) return;
       const allowed = (boot.nav || []).map(function (n) { return n.key; });
@@ -2517,8 +2533,8 @@
                     {openReview !== null ? <button onClick={function () { navigate('review', {}); }} className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">{t('sync.openReview')}: {openReview}</button> : null}
                   </div>
                   <div className="flex overflow-hidden rounded-lg border border-slate-300 text-[11px] font-extrabold">
-                    <button onClick={function () { setLang('en'); }} className={'px-2.5 py-1.5 ' + (lang !== 'my' ? 'bg-ink text-white' : 'bg-white text-slate-600 hover:bg-slate-50')}>EN</button>
-                    <button onClick={function () { setLang('my'); }} className={'px-2.5 py-1.5 ' + (lang === 'my' ? 'bg-ink text-white' : 'bg-white text-slate-600 hover:bg-slate-50')}>MY</button>
+                    <button onClick={function () { chooseLang('en'); }} className={'px-2.5 py-1.5 ' + (lang !== 'my' ? 'bg-ink text-white' : 'bg-white text-slate-600 hover:bg-slate-50')}>EN</button>
+                    <button onClick={function () { chooseLang('my'); }} className={'px-2.5 py-1.5 ' + (lang === 'my' ? 'bg-ink text-white' : 'bg-white text-slate-600 hover:bg-slate-50')}>MY</button>
                   </div>
                   <button onClick={function () { window.print(); }} className="hidden rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 sm:block" title={t('common.print')}><Icon name="print" className="h-4 w-4" /></button>
                   <Button variant="dark" size="sm" icon="refresh" onClick={manualRefresh}>{t('common.reload')}</Button>

@@ -1,8 +1,45 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const { createScenario } = require('../helpers/scenario');
 const { createGasEnv } = require('../helpers/mock-gas');
+
+test('Default interface language is MY and remains admin-configurable', () => {
+  const env = createScenario();
+  let boot = env.call('getBootstrapData');
+  assert.equal(boot.success, true);
+  assert.equal(boot.data.settings.default_language, 'my');
+  env.as('secretariat@unisza.edu.my');
+  const updated = env.call('updateSettings', { settings: { default_language: 'en' }, reason: 'Default language test' });
+  assert.equal(updated.success, true, updated.message);
+  boot = env.call('getBootstrapData');
+  assert.equal(boot.data.settings.default_language, 'en');
+});
+
+test('Admin-only Add Leave button and modal are wired on the whiteboard with Record Saved feedback', () => {
+  const root = path.join(__dirname, '..', '..');
+  const app = fs.readFileSync(path.join(root, 'src', 'App.html'), 'utf8');
+  const translationsSource = fs.readFileSync(path.join(root, 'src', 'Translations.html'), 'utf8').replace(/<\/?script>/g, '');
+  const ctx = { window: {} };
+  vm.createContext(ctx);
+  vm.runInContext(translationsSource, ctx);
+  const tr = ctx.window.GGN_TRANSLATIONS;
+  assert.ok(app.includes("const canManageLeave = boot.permissions.indexOf('MANAGE_LEAVE') !== -1;"));
+  assert.ok(app.includes("{canManageLeave ? <Button variant=\"primary\" size=\"sm\" icon=\"plus\" onClick={function () { setAddOpen(true); }}>{t('records.addManual')}</Button> : null}"));
+  assert.ok(app.includes('<Modal title={t(\'records.createTitle\')} size="lg" onClose={function () { setAddOpen(false); }}>'));
+  assert.ok(app.includes("onSaved={function () { setAddOpen(false); props.notify('success', t('records.recordSaved')); setTick(function (x) { return x + 1; }); }}"));
+  assert.ok(app.includes("G.safeStorageGet('ggn_lt_lang_pref', '')"));
+  assert.ok(app.includes("return G.translate(key, lang || 'my', vars);"));
+  assert.equal(tr.en['records.addManual'], 'Add Leave');
+  assert.equal(tr.my['records.addManual'], 'Tambah Cuti');
+  assert.equal(tr.en['records.createTitle'], 'Add Leave');
+  assert.equal(tr.my['records.createTitle'], 'Tambah Cuti');
+  assert.equal(tr.en['records.recordSaved'], 'Record Saved');
+  assert.equal(tr.my['records.recordSaved'], 'Record Saved');
+});
 
 test('Whiteboard shows all active staff including those with no leave records', () => {
   const env = createScenario();

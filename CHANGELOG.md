@@ -2,6 +2,15 @@
 
 All notable changes are documented here. Format follows Keep a Changelog; versions align with the project specification.
 
+## [2.0.2] — 2026-12-22
+
+### Added / Changed
+- Two-level access model (`ADMIN` / `USER`); active staff emails auto-provisioned as linked Normal User accounts; leave add/edit/cancel/restore and administration restricted to Admin.
+- Whiteboard **Add Leave / Tambah Cuti** button for Admin opens the leave entry popup; saving closes it and displays **Record Saved**.
+- Default interface language set to **MY** (configurable in Settings); explicit language preference persists separately.
+- Staff Directory designation/email enrichment and manual historical e-Cuti archive import (operational data, not stored in repo).
+- Automated suite expanded to 94 tests; production deployment updated through version 22.
+
 ## [2.0.0] — 2026-12-16 (Amendment V2 implementation)
 
 ### Added
