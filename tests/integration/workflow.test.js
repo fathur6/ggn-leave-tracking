@@ -28,8 +28,11 @@ test('Admin-only Add Leave button and modal are wired on the whiteboard with Rec
   vm.runInContext(translationsSource, ctx);
   const tr = ctx.window.GGN_TRANSLATIONS;
   assert.ok(app.includes("const canManageLeave = boot.permissions.indexOf('MANAGE_LEAVE') !== -1;"));
-  assert.ok(app.includes("{canManageLeave ? <Button variant=\"primary\" size=\"sm\" icon=\"plus\" onClick={function () { setAddOpen(true); }}>{t('records.addManual')}</Button> : null}"));
-  assert.ok(app.includes('<Modal title={t(\'records.createTitle\')} size="lg" onClose={function () { setAddOpen(false); }}>'));
+  const addButtonPattern = "{canManageLeave ? <Button variant=\"primary\" size=\"sm\" icon=\"plus\" onClick={function () { setAddOpen(true); }}>{t('records.addManual')}</Button> : null}";
+  assert.ok(app.includes(addButtonPattern));
+  assert.ok((app.split(addButtonPattern).length - 1) >= 2, 'whiteboard and calendar should both have the admin-only Add Leave button');
+  assert.ok((app.split('<Modal title={t(\'records.createTitle\')} size="lg" onClose={function () { setAddOpen(false); }}>').length - 1) >= 2, 'whiteboard and calendar should both open the Add Leave modal');
+  assert.ok(app.includes("function CalendarView(props)"));
   assert.ok(app.includes("onSaved={function () { setAddOpen(false); props.notify('success', t('records.recordSaved')); setTick(function (x) { return x + 1; }); }}"));
   assert.ok(app.includes("G.safeStorageGet('ggn_lt_lang_pref', '')"));
   assert.ok(app.includes("return G.translate(key, lang || 'my', vars);"));

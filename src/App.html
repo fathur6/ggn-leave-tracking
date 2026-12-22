@@ -930,6 +930,7 @@
   function CalendarView(props) {
     const { t, lang } = useT();
     const { params, setParams, boot } = props;
+    const canManageLeave = boot.permissions.indexOf('MANAGE_LEAVE') !== -1;
     const [view, setView] = useState(params.calView || 'month');
     const [anchor, setAnchor] = useState(params.anchorDate || '');
     const [unitId, setUnitId] = useState(params.unitId || '');
@@ -938,10 +939,12 @@
     const [statusFilter, setStatusFilter] = useState(params.statusFilter || 'ALL');
     const [selectedDay, setSelectedDay] = useState('');
     const [icsBusy, setIcsBusy] = useState(false);
+    const [addOpen, setAddOpen] = useState(false);
+    const [tick, setTick] = useState(0);
     useEffect(function () { setView(params.calView || 'month'); setAnchor(params.anchorDate || ''); setUnitId(params.unitId || ''); setStaffId(params.staffId || ''); setLeaveTypeCode(params.leaveTypeCode || ''); setStatusFilter(params.statusFilter || 'ALL'); }, [params.calView, params.anchorDate, params.unitId, params.staffId, params.leaveTypeCode, params.statusFilter]);
     useEffect(function () { setSelectedDay(''); }, [view, anchor]);
     const query = { view: view, anchorDate: anchor || G.klTodayIso(), unitId: unitId, staffId: staffId, leaveTypeCode: leaveTypeCode, statusFilter: statusFilter };
-    const api = useApiData(function () { return G.callServer('getCalendarEvents', query); }, [view, anchor, unitId, staffId, leaveTypeCode, statusFilter, props.refreshToken]);
+    const api = useApiData(function () { return G.callServer('getCalendarEvents', query); }, [view, anchor, unitId, staffId, leaveTypeCode, statusFilter, props.refreshToken, tick]);
     const staffApi = useApiData(function () { return G.callServer('listStaff', {}) ; }, []);
     const unitsApi = useApiData(function () { return G.callServer('listUnits'); }, []);
     const typesApi = useApiData(function () { return G.callServer('listLeaveTypes'); }, []);
@@ -994,6 +997,7 @@
               {data ? <h2 className="text-sm font-extrabold text-ink">{view === 'month' ? G.monthLabelFromIso(data.range.from, lang) : G.formatDate(data.range.from) + (data.range.from !== data.range.to ? ' – ' + G.formatDate(data.range.to) : '')}</h2> : null}
             </div>
             <div className="flex flex-wrap gap-2">
+              {canManageLeave ? <Button variant="primary" size="sm" icon="plus" onClick={function () { setAddOpen(true); }}>{t('records.addManual')}</Button> : null}
               <Button variant="secondary" size="sm" icon="download" busy={icsBusy} onClick={exportIcs}>{t('common.exportIcs')}</Button>
               <Button variant="secondary" size="sm" icon="print" onClick={function () { window.print(); }}>{t('common.print')}</Button>
             </div>
@@ -1087,6 +1091,14 @@
               {events.length ? <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-2 text-[10px] font-extrabold uppercase text-slate-500">{t('timeline.legend')}</p><div className="flex flex-wrap gap-2">{events.filter(function (e, i, a) { return a.findIndex(function (x) { return x.labelEn === e.labelEn && x.colourToken === e.colourToken; }) === i; }).map(function (ev) { return <span key={ev.labelEn} className="inline-flex items-center gap-1 text-[11px] text-slate-600"><span className={'inline-block h-2.5 w-2.5 rounded-sm ' + G.colour(ev.colourToken).dot}></span>{G.itemLabel(ev, lang)}</span>; })}</div></div> : null}
             </Card>
           </div>
+        ) : null}
+        {addOpen ? (
+          <Modal title={t('records.createTitle')} size="lg" onClose={function () { setAddOpen(false); }}>
+            <LeaveRecordForm
+              onCancel={function () { setAddOpen(false); }}
+              onSaved={function () { setAddOpen(false); props.notify('success', t('records.recordSaved')); setTick(function (x) { return x + 1; }); }}
+            />
+          </Modal>
         ) : null}
       </div>
     );

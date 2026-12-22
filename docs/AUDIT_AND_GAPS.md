@@ -190,3 +190,11 @@ Per request:
 - Code pushed to Apps Script and production deployment updated to version 22. Production Settings audit entry and data revision recorded.
 - Verified live as Normal User: whiteboard renders in Bahasa Malaysia, Add Leave button absent. Verified actual frontend code in a local mock-server harness as Admin: Tambah Cuti opens the modal, saving closes it and displays **Record Saved** without creating a production leave record.
 - Automated tests expanded to 94 (default MY/configurability; Admin-only Add Leave modal wiring and Record Saved; Babel React compilation passed); `npm test` 94/94 passed; secret scan passed.
+
+
+## 18. Add Leave button on Leave Calendar — 2026-12-22
+
+Per follow-up request, added the Admin-only **Tambah Cuti / Add Leave** button to the Leave Calendar header beside **Eksport ICS** and **Cetak / PDF**. It opens the same leave entry modal, refreshes calendar data after saving, closes the popup and shows **Record Saved**. Normal User accounts do not see the button; server-side permissions remain enforced by `MANAGE_LEAVE`.
+- Code pushed to Apps Script; production deployment updated to version 23.
+- Verified live as Normal User: calendar renders in MY with no Add Leave button. Verified Admin code path in local mock-server UI harness: Tambah Cuti appears in calendar header, modal opens, saving closes it and shows **Record Saved** (no production test record created).
+- Automated tests 94/94 passed (source assertions for both whiteboard and calendar Add Leave buttons); Babel React transform and secret scan passed.
