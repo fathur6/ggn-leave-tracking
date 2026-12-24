@@ -223,3 +223,12 @@ Issue reported: editing a leave record's start date (12-14/12 → 13-14/12) appe
 - Backend `updateLeaveRecord` logic works and requires a non-empty `reason` for date/status/staff/category changes; no UPDATE audit row existed for the failed attempt, confirming the server rejected it before writing (most likely empty Reason field).
 - UX defect: local validation/server errors were rendered at the top of the long edit form, out of view when the user was at the Save button at the bottom. Moved the error banner adjacent to the Save/Cancel buttons and added explicit client-side required checks for staff, leave category and edit Reason.
 - Verified live through the deployed Admin UI with a reason: the target record saved successfully as 13-14/12 (version incremented, audit logged, whiteboard refreshed). Updated deployment to version 25; automated tests 94/94 and secret scan passed.
+
+
+## 22. Automatic Gmail sync switched to PPS mailbox every 30 minutes — 2026-12-24
+
+Per request, automatic Gmail synchronisation was switched from the previous editor mailbox to the designated PPS mailbox:
+- Script Properties `GMAIL_MAILBOX` / `GMAIL_FORWARDED_TO` aligned to the PPS mailbox; Gmail read-only scope authorised under that account in Apps Script.
+- Settings `sync_interval_minutes=30` and `auto_sync_enabled=true`; single installable time-driven trigger `runScheduledSync` recreated under the PPS account at 30-minute intervals. The old editor-owned 5-minute trigger was removed; trigger list verified as one PPS-owned trigger.
+- Historical backfill 2026-11-01–2026-12-31 executed from the PPS mailbox: 7 messages scanned; 0 new records created, 0 updated, 5 duplicates linked to existing/manual records, 2 review items created for malformed/superseded CTR notifications (invalid end year / overlapping superseded full range). Last sync status SUCCESS.
+- Processed_Emails now records source mailbox as the PPS account; future matching notifications will be picked up automatically every ~30 minutes. Deployment version 25 retained; temporary debug code removed from repo/project.
