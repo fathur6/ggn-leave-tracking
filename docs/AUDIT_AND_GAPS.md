@@ -267,3 +267,10 @@ Per request, automatic Gmail synchronisation was switched from the previous edit
 - Root cause/risk: CSS disabled the marquee under OS `prefers-reduced-motion: reduce`, and the 9-second loop was slow; measurement also did not re-run if the chip container resized without a window resize event.
 - Fix: faster 6s linear loop (8s under reduced motion while still scrolling instead of disabling), `ResizeObserver` for main app `MarqueeText` so overflow re-measures when layout width changes, and embed marquee also stays active under reduced motion.
 - Verified in live deployed version 29: `PM DR. IS. MUTIA SOBIHAH · Cuti Rehat` chip detected as overflow (`is-overflow`, duplicated track), animation `cal-marquee-scroll` running and transform moving. Tests 94/94 passing; secret scan passing.
+
+
+## 27. Marquee overflow measurement race fixed after full reload — 2026-12-24
+
+- After deploying version 29, a fresh reload check showed `PM DR. IS. MUTIA SOBIHAH · Cuti Rehat` measured before final chip layout/font styling (chip content width 138 vs text width 167) and stayed `overflow=false`, so the marquee did not start until a later resize.
+- Hardened `MarqueeText` measurement: `requestAnimationFrame` scheduling, functional state comparison, `ResizeObserver` on both wrapper and text, retry timers (250ms and 1000ms) and `document.fonts.ready`.
+- Verified live on deployed version 30 after a full reload: MUTIA chip `is-overflow=true`, duplicated track, animation `cal-marquee-scroll` 6s running, transform advancing (-58 → -105). 7 overflowing chips active on the December calendar; tests 94/94 passing.

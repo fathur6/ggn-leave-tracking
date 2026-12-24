@@ -936,19 +936,34 @@
     useEffect(function () {
       const wrap = wrapRef.current;
       if (!wrap) return undefined;
+      let raf = 0;
       function measure() {
         const textEl = wrap.querySelector('.cal-marquee-text');
-        if (textEl) setOverflow(textEl.getBoundingClientRect().width > wrap.clientWidth + 1);
+        if (!textEl || !wrap.clientWidth) return;
+        const next = textEl.getBoundingClientRect().width > wrap.clientWidth + 1;
+        setOverflow(function (prev) { return prev === next ? prev : next; });
       }
-      measure();
-      window.addEventListener('resize', measure);
+      function schedule() {
+        if (raf) cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(measure);
+      }
+      schedule();
+      window.addEventListener('resize', schedule);
       let observer = null;
       if (typeof ResizeObserver !== 'undefined') {
-        observer = new ResizeObserver(measure);
+        observer = new ResizeObserver(schedule);
         observer.observe(wrap);
+        const textEl = wrap.querySelector('.cal-marquee-text');
+        if (textEl) observer.observe(textEl);
+      }
+      const timers = [setTimeout(schedule, 250), setTimeout(schedule, 1000)];
+      if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+        document.fonts.ready.then(schedule).catch(function () {});
       }
       return function () {
-        window.removeEventListener('resize', measure);
+        if (raf) cancelAnimationFrame(raf);
+        window.removeEventListener('resize', schedule);
+        timers.forEach(function (id) { clearTimeout(id); });
         if (observer) observer.disconnect();
       };
     }, [text]);
