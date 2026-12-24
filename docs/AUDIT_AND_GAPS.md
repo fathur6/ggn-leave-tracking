@@ -207,3 +207,11 @@ Per request, calendar day cells with more than three leave/movement records no l
 - Embedded Leave Calendar (`CalendarEmbed.html`): same three-visible-row rotation implemented in vanilla JS/CSS with a shared interval; cells with 3 or fewer records remain static.
 - Code pushed to Apps Script; production deployment updated to version 24.
 - Verified with local UI harness using a synthetic day containing 4 records: rotating track rendered, transform advanced to reveal the fourth record, all names included in track; Babel compile, CalendarEmbed syntax check, `npm test` 94/94 and secret scan passed.
+
+
+## 20. Audit of Notifikasi e-Cuti emails in pps_tdakademik inbox — 2026-12-24
+
+- Root cause of missed notifications: scheduled Gmail sync currently runs under `fathurrahman@unisza.edu.my` and reads that mailbox; e-Cuti emails delivered to `pps_tdakademik@unisza.edu.my` are not visible to it (Sync_Logs showed SUCCESS with 0 messages scanned).
+- Using the pps_tdakademik browser session, all mailbox conversations from `sys_notify@unisza.edu.my` were reviewed: 4 conversations / 7 messages total (1–4 of 4 conversations across all mail).
+- Missing leave records were entered manually as interim approved active records: one generic info-only notification for 21-12-2026 and two corrected CTR split ranges for 22-12-2026..31-12-2026 and 01-01-2027..04-01-2027; earlier full-range and invalid typo-year CTR messages were treated as superseded duplicates. Two previously entered interim records (27-12-2026 and 24-12-2026) were verified present.
+- Production audit trail and data_revision updated. Gmail mailbox/trigger alignment or forwarding from pps_tdakademik remains pending explicit approval before changing mailbox automation configuration.
