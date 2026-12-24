@@ -168,10 +168,20 @@
         font-size: 9px;
         font-weight: 700;
         line-height: 12px;
-        text-overflow: ellipsis;
         white-space: nowrap;
       }
+      .chip-marquee { display: block; overflow: hidden; white-space: nowrap; }
+      .chip-marquee-track { display: inline-flex; align-items: center; white-space: nowrap; }
+      .chip-marquee-item { display: inline-block; }
+      .chip-marquee-text { display: inline-block; }
+      .event-chip.is-overflow .chip-marquee-track { animation: chip-marquee-scroll 9s linear infinite; will-change: transform; }
+      .event-chip.is-overflow .chip-marquee-item { padding-right: 18px; }
+      .event-chip:hover .chip-marquee-track { animation-play-state: paused; }
+      @keyframes chip-marquee-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
       .event-chip.pending { border-style: dashed; }
+      @media (prefers-reduced-motion: reduce) {
+        .event-chip.is-overflow .chip-marquee-track { animation: none; }
+      }
       .event-chip[data-colour="amber"] { background: #fff7e6; border-color: #e7be73; color: #6b4207; }
       .event-chip[data-colour="rose"] { background: #fff1f3; border-color: #eeb0bb; color: #8a2435; }
       .event-chip[data-colour="orange"] { background: #fff4e9; border-color: #efbd8b; color: #81440e; }
@@ -459,20 +469,59 @@
               var shown = rotating ? events : events.slice(0, 3);
               shown.forEach(function (event) {
                 var label = lang === 'my' ? event.labelMy : event.labelEn;
-                var shortName = String(event.staffDisplayName || '').split(' ').slice(0, 2).join(' ');
-                var chip = el('span', 'event-chip', shortName + ' · ' + (label || ''));
+                var fullName = String(event.staffDisplayName || '');
+                var chipText = fullName + ' · ' + (label || '');
+                var chip = el('span', 'event-chip');
                 chip.dataset.colour = event.colourToken || 'slate';
                 if (event.pending) chip.classList.add('pending');
-                chip.title = [event.staffDisplayName, label, event.pending ? t.pending : ''].filter(Boolean).join(' · ');
+                chip.title = [fullName, label, event.pending ? t.pending : ''].filter(Boolean).join(' · ');
+                var marquee = el('span', 'chip-marquee');
+                var marqueeTrack = el('span', 'chip-marquee-track');
+                var marqueeItem = el('span', 'chip-marquee-item');
+                marqueeItem.appendChild(el('span', 'chip-marquee-text', chipText));
+                marqueeTrack.appendChild(marqueeItem);
+                marquee.appendChild(marqueeTrack);
+                chip.appendChild(marquee);
                 chipHost.appendChild(chip);
               });
               cell.appendChild(list);
             }
             grid.appendChild(cell);
           });
+          setupChipMarquees();
           startEventRotation();
           return data;
         }
+
+        function setupChipMarquees() {
+          var chips = daysEl.querySelectorAll('.event-chip');
+          chips.forEach(function (chip) {
+            var wrap = chip.querySelector('.chip-marquee');
+            var track = chip.querySelector('.chip-marquee-track');
+            var items = track ? track.querySelectorAll('.chip-marquee-item') : [];
+            var textEl = items.length ? items[0].querySelector('.chip-marquee-text') : null;
+            if (!wrap || !track || !textEl) return;
+            var overflow = textEl.getBoundingClientRect().width > wrap.clientWidth + 1;
+            if (overflow) {
+              if (items.length < 2) {
+                var clone = items[0].cloneNode(true);
+                clone.setAttribute('aria-hidden', 'true');
+                track.appendChild(clone);
+                items = track.querySelectorAll('.chip-marquee-item');
+              }
+              chip.classList.add('is-overflow');
+            } else {
+              chip.classList.remove('is-overflow');
+              for (var i = 1; i < items.length; i++) items[i].remove();
+            }
+          });
+        }
+
+        var marqueeResizeTimer = null;
+        window.addEventListener('resize', function () {
+          if (marqueeResizeTimer) clearTimeout(marqueeResizeTimer);
+          marqueeResizeTimer = setTimeout(setupChipMarquees, 120);
+        });
 
         function notifyParentHeight() {
           try {

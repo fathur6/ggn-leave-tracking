@@ -241,3 +241,11 @@ Per request, automatic Gmail synchronisation was switched from the previous edit
 - `Code.gs` `doGet` calendar embed route now sets `XFrameOptionsMode.ALLOWALL` so other GGN modules can host the read-only calendar route in an iframe; main app route keeps `DEFAULT`. Route still enforces Google Workspace sign-in and GGN Leave Tracking `Users_Roles` permission (`VIEW_CALENDAR`, granted to both ADMIN and USER).
 - Documented configuration, parent Apps Script snippet and a ready-to-paste OpenCode prompt in `docs/CALENDAR_EMBED_INTEGRATION.md` (no production deployment URL committed).
 - Automated tests extended; deployed version 26.
+
+
+## 24. Full staff names with horizontal marquee in calendar chips — 2026-12-24
+
+- Removed the two-word truncation of staff display names in both the main app calendar (`App.html`) and the embedded calendar (`CalendarEmbed.html`). Chips now always use the full `staffDisplayName` plus leave label (e.g. `PM DR. WAN HISHAMUDIN · Cuti Rehat`).
+- Added CSS marquee animation (duplicated item + `translateX(-50%)` loop, pause on hover) with overflow detection so only chips whose full text exceeds the chip width scroll; short text stays static. Respects `prefers-reduced-motion`.
+- Verified live against deployed version 27 in the Admin browser profile: main app month calendar and embedded calendar both render full names; long chips (e.g. `SITI HAZANA AZURA · Cuti Rehat`, `MUHAMMAD HAMIZAN · Cuti Rehat`) detected as overflow and duplicated for seamless marquee; legend still visible in embed.
+- Automated tests 94/94 passed (assertions added for full names/marquee), secret scan passed.

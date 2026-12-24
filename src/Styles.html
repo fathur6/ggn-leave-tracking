@@ -21,6 +21,14 @@
   .tm-holiday { background: #fef3c7; }
   .tm-today-line { position: absolute; top: 0; bottom: 0; width: 2px; background: #d93e5b; pointer-events: none; z-index: 6; }
   .cal-cell { min-height: 108px; }
+  .cal-marquee { display: block; overflow: hidden; white-space: nowrap; }
+  .cal-marquee-track { display: inline-flex; align-items: center; white-space: nowrap; }
+  .cal-marquee-item { display: inline-block; }
+  .cal-marquee-text { display: inline-block; }
+  .cal-marquee.is-overflow .cal-marquee-track { animation: cal-marquee-scroll 9s linear infinite; will-change: transform; }
+  .cal-marquee.is-overflow .cal-marquee-item { padding-right: 18px; }
+  .cal-marquee:hover .cal-marquee-track { animation-play-state: paused; }
+  @keyframes cal-marquee-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
   .cal-cell-other { background: #f8fafc; color: #94a3b8; }
   .office-display { font-size: 1.18rem; }
   .office-display .office-title { font-size: clamp(1.6rem, 3vw, 2.6rem); }
@@ -38,6 +46,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+    .cal-marquee.is-overflow .cal-marquee-track { animation: none !important; }
   }
   @page { size: landscape; margin: 10mm; }
   @media print {

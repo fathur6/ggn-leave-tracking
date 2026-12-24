@@ -42,6 +42,12 @@ test('Admin-only Add Leave button and modal are wired on the whiteboard with Rec
   assert.ok(embed.includes('calendar-legend'));
   assert.ok(embed.includes('ggn-leave-calendar-height'));
   assert.ok(embed.includes('listLeaveTypes()'));
+  assert.ok(embed.includes('chip-marquee'));
+  assert.ok(embed.includes('setupChipMarquees'));
+  assert.ok(!embed.includes("split(' ').slice(0, 2)"), 'embed chips should show full staff names');
+  assert.ok(app.includes('function MarqueeText'));
+  assert.ok(app.includes('cal-marquee'));
+  assert.ok(!app.includes("split(' ').slice(0, 2)"), 'calendar chips should show full staff names');
   const codeGs = fs.readFileSync(path.join(root, 'src', 'Code.gs'), 'utf8');
   assert.ok(codeGs.includes('XFrameOptionsMode.ALLOWALL'));
   assert.ok(app.includes("onSaved={function () { setAddOpen(false); props.notify('success', t('records.recordSaved')); setTick(function (x) { return x + 1; }); }}"));

@@ -929,6 +929,32 @@
   /* ====================================================================== *
    * Leave calendar
    * ====================================================================== */
+  function MarqueeText(props) {
+    const wrapRef = useRef(null);
+    const [overflow, setOverflow] = useState(false);
+    const text = props.text || '';
+    useEffect(function () {
+      const wrap = wrapRef.current;
+      if (!wrap) return undefined;
+      function measure() {
+        const textEl = wrap.querySelector('.cal-marquee-text');
+        if (textEl) setOverflow(textEl.getBoundingClientRect().width > wrap.clientWidth + 1);
+      }
+      measure();
+      window.addEventListener('resize', measure);
+      return function () { window.removeEventListener('resize', measure); };
+    }, [text]);
+    const item = <span className="cal-marquee-item"><span className="cal-marquee-text">{text}</span></span>;
+    return (
+      <span ref={wrapRef} className={'cal-marquee' + (overflow ? ' is-overflow' : '')}>
+        <span className="cal-marquee-track">
+          {item}
+          {overflow ? React.cloneElement(item, { 'aria-hidden': true }) : null}
+        </span>
+      </span>
+    );
+  }
+
   const CAL_ROTATE_ROW_H = 22;
   function RotatingDayEvents(props) {
     const { lang } = useT();
@@ -950,10 +976,10 @@
         <div className="space-y-1" style={{ transform: 'translateY(-' + (offset * CAL_ROTATE_ROW_H) + 'px)', transition: 'transform 550ms cubic-bezier(0.4, 0, 0.2, 1)' }}>
           {events.map(function (ev) {
             const c = G.colour(ev.colourToken);
-            const label = ev.staffDisplayName.split(' ').slice(0, 2).join(' ') + ' · ' + G.itemLabel(ev, lang);
+            const label = ev.staffDisplayName + ' · ' + G.itemLabel(ev, lang);
             return (
-              <span key={ev.leaveId} onClick={function (e) { e.stopPropagation(); props.openRecord(ev.leaveId); }} title={ev.staffDisplayName + ' · ' + G.itemLabel(ev, lang)} className={'block h-[18px] truncate rounded border px-1 text-[9px] font-bold leading-[16px] ' + c.badge + (ev.pending ? ' border-dashed' : '')}>
-                {label}
+              <span key={ev.leaveId} onClick={function (e) { e.stopPropagation(); props.openRecord(ev.leaveId); }} title={label} className={'block h-[18px] overflow-hidden rounded border px-1 text-[9px] font-bold leading-[16px] ' + c.badge + (ev.pending ? ' border-dashed' : '')}>
+                <MarqueeText text={label} />
               </span>
             );
           })}
@@ -1072,7 +1098,8 @@
                               <RotatingDayEvents key={day.date} events={evs} openRecord={props.openRecord} />
                             ) : evs.map(function (ev) {
                               const c = G.colour(ev.colourToken);
-                              return <span key={ev.leaveId} onClick={function (e) { e.stopPropagation(); props.openRecord(ev.leaveId); }} className={'block truncate rounded border px-1 py-0.5 text-[9px] font-bold ' + c.badge + (ev.pending ? ' border-dashed' : '')}>{ev.staffDisplayName.split(' ').slice(0, 2).join(' ')} · {G.itemLabel(ev, lang)}</span>;
+                              const chipLabel = ev.staffDisplayName + ' · ' + G.itemLabel(ev, lang);
+                              return <span key={ev.leaveId} onClick={function (e) { e.stopPropagation(); props.openRecord(ev.leaveId); }} title={chipLabel} className={'block overflow-hidden rounded border px-1 py-0.5 text-[9px] font-bold ' + c.badge + (ev.pending ? ' border-dashed' : '')}><MarqueeText text={chipLabel} /></span>;
                             })}
                           </div>
                         </button>
