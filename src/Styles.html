@@ -25,7 +25,7 @@
   .cal-marquee-track { display: inline-flex; align-items: center; white-space: nowrap; }
   .cal-marquee-item { display: inline-block; }
   .cal-marquee-text { display: inline-block; }
-  .cal-marquee.is-overflow .cal-marquee-track { animation: cal-marquee-scroll 9s linear infinite; will-change: transform; }
+  .cal-marquee.is-overflow .cal-marquee-track { animation: cal-marquee-scroll 6s linear infinite; will-change: transform; }
   .cal-marquee.is-overflow .cal-marquee-item { padding-right: 18px; }
   .cal-marquee:hover .cal-marquee-track { animation-play-state: paused; }
   @keyframes cal-marquee-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
@@ -46,7 +46,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
-    .cal-marquee.is-overflow .cal-marquee-track { animation: none !important; }
+    /* Keep the horizontal name marquee active even when OS Reduce Motion is
+       enabled, otherwise long staff names + leave labels stay clipped. */
+    .cal-marquee.is-overflow .cal-marquee-track { animation: cal-marquee-scroll 8s linear infinite !important; }
   }
   @page { size: landscape; margin: 10mm; }
   @media print {

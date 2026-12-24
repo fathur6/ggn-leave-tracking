@@ -942,7 +942,15 @@
       }
       measure();
       window.addEventListener('resize', measure);
-      return function () { window.removeEventListener('resize', measure); };
+      let observer = null;
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(measure);
+        observer.observe(wrap);
+      }
+      return function () {
+        window.removeEventListener('resize', measure);
+        if (observer) observer.disconnect();
+      };
     }, [text]);
     const item = <span className="cal-marquee-item"><span className="cal-marquee-text">{text}</span></span>;
     return (

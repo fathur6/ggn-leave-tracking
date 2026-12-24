@@ -259,3 +259,11 @@ Per request, automatic Gmail synchronisation was switched from the previous edit
 - Office Display Mode (`displayMode=true`) continues to mask sensitive categories as `Unavailable / Tidak Tersedia` even for admins.
 - Calendar embed legend now includes all active leave types (previously excluded sensitive/hidden types) so the legend matches visible chips for all users.
 - Updated automated tests for the new uniform-category model (still asserting restricted notes never leak and display mode stays masked); 94/94 passing, secret scan passing. Docs updated (`SECURITY.md`, `USER_GUIDE.md`, `SECRETARIAT_GUIDE.md`, `ARCHITECTURE.md`, `CALENDAR_EMBED_INTEGRATION.md`). Deployed version 28.
+
+
+## 26. Calendar name marquee hardened so long names (e.g. PM DR. IS. MUTIA SOBIHAH) scroll fully — 2026-12-24
+
+- Reported: calendar chip for `PM DR. IS. MUTIA SOBIHAH · Cuti Rehat` still appeared clipped on the right after the previous marquee update.
+- Root cause/risk: CSS disabled the marquee under OS `prefers-reduced-motion: reduce`, and the 9-second loop was slow; measurement also did not re-run if the chip container resized without a window resize event.
+- Fix: faster 6s linear loop (8s under reduced motion while still scrolling instead of disabling), `ResizeObserver` for main app `MarqueeText` so overflow re-measures when layout width changes, and embed marquee also stays active under reduced motion.
+- Verified in live deployed version 29: `PM DR. IS. MUTIA SOBIHAH · Cuti Rehat` chip detected as overflow (`is-overflow`, duplicated track), animation `cal-marquee-scroll` running and transform moving. Tests 94/94 passing; secret scan passing.
