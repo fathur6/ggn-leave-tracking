@@ -101,6 +101,8 @@
       setLocalError(''); setBusy(true);
       try {
         if (!form.staffId) throw new Error(t('common.requiredField'));
+        if (!form.leaveTypeCode) throw new Error(t('common.requiredField'));
+        if (editing && !String(form.reason || '').trim()) throw new Error(t('error.reasonRequired'));
         const payload = {
           staffId: form.staffId, leaveTypeCode: form.leaveTypeCode, leaveSubtype: form.leaveSubtype,
           startDate: form.startDate, endDate: form.endDate, durationType: form.durationType,
@@ -124,7 +126,6 @@
     if (staffApi.loading && !staffApi.data) return <LoadingBlock />;
     return (
       <form onSubmit={submit} className="space-y-4">
-        {localError ? <ErrorBanner message={localError} /> : null}
         {staffApi.error ? <ErrorBanner message={errText(staffApi.error, t)} /> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('records.staffMember')} required>
@@ -194,6 +195,7 @@
             </Field>
           ) : null}
         </div>
+        {localError ? <ErrorBanner message={localError} onDismiss={function () { setLocalError(''); }} /> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={props.onCancel}>{t('common.cancel')}</Button>
           <Button type="submit" busy={busy} icon="check">{busy ? t('common.saving') : t('records.saveRecord')}</Button>

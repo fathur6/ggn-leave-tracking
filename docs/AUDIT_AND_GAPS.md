@@ -215,3 +215,11 @@ Per request, calendar day cells with more than three leave/movement records no l
 - Using the pps_tdakademik browser session, all mailbox conversations from `sys_notify@unisza.edu.my` were reviewed: 4 conversations / 7 messages total (1–4 of 4 conversations across all mail).
 - Missing leave records were entered manually as interim approved active records: one generic info-only notification for 21-12-2026 and two corrected CTR split ranges for 22-12-2026..31-12-2026 and 01-01-2027..04-01-2027; earlier full-range and invalid typo-year CTR messages were treated as superseded duplicates. Two previously entered interim records (27-12-2026 and 24-12-2026) were verified present.
 - Production audit trail and data_revision updated. Gmail mailbox/trigger alignment or forwarding from pps_tdakademik remains pending explicit approval before changing mailbox automation configuration.
+
+
+## 21. Leave edit date correction and form validation visibility — 2026-12-24
+
+Issue reported: editing a leave record's start date (12-14/12 → 13-14/12) appeared not to save. Investigation:
+- Backend `updateLeaveRecord` logic works and requires a non-empty `reason` for date/status/staff/category changes; no UPDATE audit row existed for the failed attempt, confirming the server rejected it before writing (most likely empty Reason field).
+- UX defect: local validation/server errors were rendered at the top of the long edit form, out of view when the user was at the Save button at the bottom. Moved the error banner adjacent to the Save/Cancel buttons and added explicit client-side required checks for staff, leave category and edit Reason.
+- Verified live through the deployed Admin UI with a reason: the target record saved successfully as 13-14/12 (version incremented, audit logged, whiteboard refreshed). Updated deployment to version 25; automated tests 94/94 and secret scan passed.
