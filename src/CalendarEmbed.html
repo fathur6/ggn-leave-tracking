@@ -180,6 +180,37 @@
       .event-chip[data-colour="mint"] { background: #ecfaf4; border-color: #91d6bd; color: #0e614b; }
       .event-chip[data-colour="slate"] { background: #f3f6fa; border-color: #c7d2df; color: #34465c; }
       .more-events { color: var(--muted); font-size: 9px; font-weight: 750; line-height: 1.1; }
+      .calendar-legend {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        padding: 8px 12px;
+        border-top: 1px solid var(--line);
+        background: #fbfcfe;
+        color: var(--muted);
+        font-size: 10px;
+        line-height: 1.3;
+      }
+      .calendar-legend[hidden] { display: none; }
+      .legend-title {
+        color: var(--ink);
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .legend-items { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; min-width: 0; }
+      .legend-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+      .legend-dot { width: 8px; height: 8px; display: inline-block; border-radius: 2px; border: 1px solid transparent; }
+      .legend-dot[data-colour="amber"] { background: #e7be73; border-color: #e7be73; }
+      .legend-dot[data-colour="rose"] { background: #eeb0bb; border-color: #eeb0bb; }
+      .legend-dot[data-colour="orange"] { background: #efbd8b; border-color: #efbd8b; }
+      .legend-dot[data-colour="violet"] { background: #c8b8f1; border-color: #c8b8f1; }
+      .legend-dot[data-colour="cobalt"] { background: #aebfea; border-color: #aebfea; }
+      .legend-dot[data-colour="mint"] { background: #91d6bd; border-color: #91d6bd; }
+      .legend-dot[data-colour="slate"] { background: #c7d2df; border-color: #c7d2df; }
+      .legend-dash { width: 14px; height: 10px; display: inline-block; border: 1px dashed #94a3b8; border-radius: 2px; background: #f8fafc; }
       .calendar-status {
         padding: 22px 14px;
         color: var(--muted);
@@ -210,6 +241,8 @@
         .event-chip { padding: 2px 2px; font-size: 8px; }
         .holiday-name { font-size: 8px; }
         .event-count { min-width: 14px; height: 14px; font-size: 8px; }
+        .calendar-legend { padding: 7px 8px; gap: 5px 10px; font-size: 9px; }
+        .legend-items { gap: 4px 8px; }
       }
     </style>
   </head>
@@ -229,6 +262,10 @@
           <div class="weekdays" id="weekdays"></div>
           <div class="days" id="days" role="grid" aria-label="Kalendar Cuti"></div>
         </div>
+        <div class="calendar-legend" id="calendar-legend" hidden>
+          <span class="legend-title" id="legend-title"></span>
+          <div class="legend-items" id="legend-items"></div>
+        </div>
       </div>
       <div class="calendar-status" id="calendar-status" role="status" aria-live="polite">Memuatkan kalendar…</div>
     </main>
@@ -247,6 +284,9 @@
             gridLabel: 'Kalendar Cuti',
             countLabel: 'rekod',
             pending: 'Belum disahkan',
+            legendTitle: 'Petunjuk',
+            pendingLegend: 'Belum disahkan',
+            unknownLeave: 'Cuti',
             weekdays: ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'],
             months: ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember']
           },
@@ -261,6 +301,9 @@
             gridLabel: 'Leave Calendar',
             countLabel: 'records',
             pending: 'Pending',
+            legendTitle: 'Legend',
+            pendingLegend: 'Pending / unconfirmed',
+            unknownLeave: 'Leave',
             weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
             months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
           }
@@ -269,7 +312,7 @@
         var lang = document.querySelector('meta[name="calendar-lang"]').getAttribute('content') === 'en' ? 'en' : 'my';
         var t = DICT[lang];
         var today = document.querySelector('meta[name="calendar-today"]').getAttribute('content') || '';
-        var state = { anchor: today, data: null, loading: false, error: '', requestId: 0 };
+        var state = { anchor: today, data: null, loading: false, error: '', requestId: 0, leaveTypes: null };
 
         var titleEl = document.getElementById('leave-calendar-title');
         var controlsLabel = document.querySelector('.calendar-controls');
@@ -282,6 +325,9 @@
         var weekdaysEl = document.getElementById('weekdays');
         var daysEl = document.getElementById('days');
         var statusEl = document.getElementById('calendar-status');
+        var legendEl = document.getElementById('calendar-legend');
+        var legendTitleEl = document.getElementById('legend-title');
+        var legendItemsEl = document.getElementById('legend-items');
 
         document.documentElement.lang = lang === 'my' ? 'ms' : 'en';
         document.title = t.title + ' · PPS UniSZA';
@@ -428,6 +474,77 @@
           return data;
         }
 
+        function notifyParentHeight() {
+          try {
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage({
+                type: 'ggn-leave-calendar-height',
+                height: Math.ceil(document.documentElement.scrollHeight)
+              }, '*');
+            }
+          } catch (e) { /* ignore */ }
+        }
+
+        function legendEntries() {
+          var items = [];
+          var types = state.leaveTypes || [];
+          types.forEach(function (lt) {
+            if (!lt || lt.active === false || lt.is_sensitive || lt.visible_to_general === false) return;
+            var label = lt.code === 'UNKNOWN' ? t.unknownLeave : (lang === 'my' ? lt.name_my : lt.name_en);
+            if (!label) return;
+            items.push({ label: label, colour: lt.colour_token || 'slate' });
+          });
+          if (!items.length && state.data && Array.isArray(state.data.events)) {
+            var seen = {};
+            state.data.events.forEach(function (ev) {
+              var label = lang === 'my' ? ev.labelMy : ev.labelEn;
+              var key = String(ev.colourToken || 'slate') + '|' + String(label || '');
+              if (!label || seen[key]) return;
+              seen[key] = true;
+              items.push({ label: label, colour: ev.colourToken || 'slate' });
+            });
+          }
+          return items;
+        }
+
+        function renderLegend() {
+          if (!legendEl) return;
+          var items = legendEntries();
+          legendTitleEl.textContent = t.legendTitle;
+          legendItemsEl.textContent = '';
+          if (!items.length) {
+            legendEl.hidden = true;
+            return;
+          }
+          items.forEach(function (item) {
+            var row = el('span', 'legend-item');
+            var dot = el('span', 'legend-dot');
+            dot.dataset.colour = item.colour;
+            row.appendChild(dot);
+            row.appendChild(document.createTextNode(item.label));
+            legendItemsEl.appendChild(row);
+          });
+          var pendingRow = el('span', 'legend-item');
+          pendingRow.appendChild(el('span', 'legend-dash'));
+          pendingRow.appendChild(document.createTextNode(t.pendingLegend));
+          legendItemsEl.appendChild(pendingRow);
+          legendEl.hidden = false;
+        }
+
+        function loadLeaveTypes() {
+          if (!(window.google && google.script && google.script.run)) return;
+          google.script.run
+            .withSuccessHandler(function (response) {
+              if (response && response.success !== false && response.data && Array.isArray(response.data.items)) {
+                state.leaveTypes = response.data.items;
+                renderLegend();
+                notifyParentHeight();
+              }
+            })
+            .withFailureHandler(function () { /* legend falls back to visible events */ })
+            .listLeaveTypes();
+        }
+
         var rotationTimer = null;
         function startEventRotation() {
           if (rotationTimer) { clearInterval(rotationTimer); rotationTimer = null; }
@@ -460,6 +577,8 @@
           contentEl.hidden = false;
           statusEl.hidden = true;
           renderDays();
+          renderLegend();
+          notifyParentHeight();
         }
 
         function loadMonth(anchor) {
@@ -504,7 +623,9 @@
         prevButton.addEventListener('click', function () { loadMonth(addMonths(state.anchor, -1)); });
         nextButton.addEventListener('click', function () { loadMonth(addMonths(state.anchor, 1)); });
         todayButton.addEventListener('click', function () { loadMonth(today); });
+        window.addEventListener('resize', notifyParentHeight);
 
+        loadLeaveTypes();
         loadMonth(today);
       })();
     </script>

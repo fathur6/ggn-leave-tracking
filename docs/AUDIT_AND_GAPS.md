@@ -232,3 +232,12 @@ Per request, automatic Gmail synchronisation was switched from the previous edit
 - Settings `sync_interval_minutes=30` and `auto_sync_enabled=true`; single installable time-driven trigger `runScheduledSync` recreated under the PPS account at 30-minute intervals. The old editor-owned 5-minute trigger was removed; trigger list verified as one PPS-owned trigger.
 - Historical backfill 2026-11-01–2026-12-31 executed from the PPS mailbox: 7 messages scanned; 0 new records created, 0 updated, 5 duplicates linked to existing/manual records, 2 review items created for malformed/superseded CTR notifications (invalid end year / overlapping superseded full range). Last sync status SUCCESS.
 - Processed_Emails now records source mailbox as the PPS account; future matching notifications will be picked up automatically every ~30 minutes. Deployment version 25 retained; temporary debug code removed from repo/project.
+
+
+## 23. Calendar-only embed with legend for other GGN modules — 2026-12-24
+
+- Added a colour legend inside the calendar card footer of `CalendarEmbed.html` (leave types from `listLeaveTypes`, colour dots matching calendar chips, plus dashed "Pending / Belum disahkan" entry); falls back to visible event labels when leave types cannot be loaded. Hidden completely if no entries.
+- Added `postMessage` height notifications (`ggn-leave-calendar-height`) so a parent module hosting the iframe can auto-size it.
+- `Code.gs` `doGet` calendar embed route now sets `XFrameOptionsMode.ALLOWALL` so other GGN modules can host the read-only calendar route in an iframe; main app route keeps `DEFAULT`. Route still enforces Google Workspace sign-in and GGN Leave Tracking `Users_Roles` permission (`VIEW_CALENDAR`, granted to both ADMIN and USER).
+- Documented configuration, parent Apps Script snippet and a ready-to-paste OpenCode prompt in `docs/CALENDAR_EMBED_INTEGRATION.md` (no production deployment URL committed).
+- Automated tests extended; deployed version 26.

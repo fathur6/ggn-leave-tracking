@@ -39,6 +39,11 @@ test('Admin-only Add Leave button and modal are wired on the whiteboard with Rec
   const embed = fs.readFileSync(path.join(root, 'src', 'CalendarEmbed.html'), 'utf8');
   assert.ok(embed.includes('.day-events.rotating'));
   assert.ok(embed.includes('startEventRotation'));
+  assert.ok(embed.includes('calendar-legend'));
+  assert.ok(embed.includes('ggn-leave-calendar-height'));
+  assert.ok(embed.includes('listLeaveTypes()'));
+  const codeGs = fs.readFileSync(path.join(root, 'src', 'Code.gs'), 'utf8');
+  assert.ok(codeGs.includes('XFrameOptionsMode.ALLOWALL'));
   assert.ok(app.includes("onSaved={function () { setAddOpen(false); props.notify('success', t('records.recordSaved')); setTick(function (x) { return x + 1; }); }}"));
   assert.ok(app.includes("G.safeStorageGet('ggn_lt_lang_pref', '')"));
   assert.ok(app.includes("return G.translate(key, lang || 'my', vars);"));

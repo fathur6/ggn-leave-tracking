@@ -24,7 +24,10 @@ function doGet(event) {
     return template.evaluate()
       .setTitle('Kalendar Cuti · PPS UniSZA')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+      // Calendar-only embed is read-only and still requires an authenticated,
+      // authorised Google Workspace session; ALLOWALL is scoped to this route
+      // so other GGN modules can host it in an authenticated iframe.
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   const requested = clean_(event && event.parameter && event.parameter.view).toLowerCase();
   const allowedKeys = NAV_ITEMS_.map(function (i) { return i.key; });
