@@ -101,7 +101,7 @@ Additional fields: `notification_type`, `verification_status`, `source_type`, `c
 | Role | Access summary |
 |---|---|
 | `ADMIN` | Add/edit/cancel/restore leave records; manage staff, aliases, review queue, sync controls, holidays, settings, users, units, categories, migration; full records, sensitive categories/notes/source refs, reports, audit trail |
-| `USER` | Normal read-only user: dashboard, privacy-filtered whiteboard/timeline/calendar, leave records (read-only, all non-sensitive fields), staff directory (view), reports and integration summary; sensitive categories and restricted notes masked; no leave/staff/settings/sync mutations |
+| `USER` | Normal read-only user: dashboard, whiteboard/timeline/calendar, leave records (read-only; category labels visible, restricted notes/source refs masked), staff directory (view), reports and integration summary; no leave/staff/settings/sync mutations |
 
 Legacy role labels (`SUPER_ADMIN`, `LEAVE_SECRETARIAT`, `MANAGEMENT`, `STAFF`, `DISPLAY_MODE`) are mapped by migration version 4: `LEAVE_SECRETARIAT → ADMIN`; all other legacy roles → `USER`.
 

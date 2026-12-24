@@ -16,25 +16,27 @@ Two levels: `ADMIN` and `USER` (normal user). Legacy role values are converted b
 | Capability | ADMIN | USER (Normal User) |
 |---|---|---|
 | View dashboard | ✓ | ✓ |
-| View whiteboard/timeline/calendar (privacy-filtered for non-sensitive roles) | ✓ | ✓ |
-| View sensitive categories / restricted notes / source refs | ✓ | — |
+| View whiteboard/timeline/calendar/dashboard | ✓ | ✓ |
+| View leave category labels (including medical/emergency/other) | ✓ | ✓ |
+| View restricted notes / source refs | ✓ | — |
 | View staff directory | ✓ | ✓ (view only; email column hidden) |
 | Manage staff/aliases | ✓ | — |
 | Create/edit/cancel leave; restore | ✓ | — |
 | Review queue | ✓ | — |
 | Sync status / controls | ✓ | — |
-| Reports / integration summary | ✓ | ✓ (privacy-filtered) |
+| Reports / integration summary | ✓ | ✓ (restricted notes/source refs excluded) |
 | Audit trail / cancelled records | ✓ | — |
 | Settings / users / units / categories / holidays / migration | ✓ | — |
-| Export ICS (privacy-filtered) | ✓ | ✓ |
-| Leave records read access | All fields | All non-sensitive records read-only (sensitive masked) |
+| Export ICS | ✓ | ✓ (category labels shown; no notes/source refs) |
+| Leave records read access | All fields | All records read-only (category visible; restricted notes/source refs masked) |
 
 ## 2. Privacy by design
 
 - No raw Gmail bodies are returned to regular users or stored in `Leave_Events`; only structured extracted fields and a short excerpt (max 500 chars) for review items are stored. Source message references are returned only to roles with `VIEW_SOURCE_EMAIL_REF` and never in office display mode.
-- Medical/sensitive categories (`Leave_Types.is_sensitive=true`; seeded `ML`, `EL`, `OL`) are masked as `Unavailable / Tidak Tersedia` with neutral `Unavailable` code for roles lacking `VIEW_SENSITIVE_CATEGORIES` (`USER` / normal user) and **always** when `displayMode=true`, even if opened by an admin. Masked responses omit category code/subtype/restricted notes/external references and sensitive legend entries.
+- Leave category labels (including `is_sensitive=true` categories such as Medical Leave `ML` / `Cuti Sakit`, Emergency Leave `EL`, Other Leave `OL`) are shown consistently to all authorised viewers (`ADMIN` and `USER` both hold `VIEW_SENSITIVE_CATEGORIES`). Normal users see the same label, colour and column as Admin so the operational view is uniform.
+- **Office Display Mode (`displayMode=true`)** always masks sensitive categories as `Unavailable / Tidak Tersedia` with neutral `Unavailable` code, even if opened by an admin. Masked responses omit category code/subtype/restricted notes/external references and sensitive legend entries. Office Display Mode is the remaining masked kiosk view.
 - Office Display Mode: hides sidebar/admin controls, no personal notes/medical details/source emails; authenticated session remains required; no permanent public URL with staff movement exists.
-- Normal user (`USER`) can view all non-sensitive leave records read-only; edit, cancel, restore and add actions return `FORBIDDEN` at the server even if invoked directly. Sensitive categories/notes/source references remain masked.
+- Normal user (`USER`) can view all leave records read-only; edit, cancel, restore and add actions return `FORBIDDEN` at the server even if invoked directly. Restricted notes and source email references remain admin-only (`VIEW_RESTRICTED_NOTES`, `VIEW_SOURCE_EMAIL_REF`).
 - `restricted_note` stored/returned only to `VIEW_RESTRICTED_NOTES` (`ADMIN`) and never in display mode or audit changed-field values (audit redacts keys matching restricted/medical/certificate/token/secret).
 - Integration summary (`getIntegrationSummary`) is authenticated (`ADMIN` and `USER` via `VIEW_MANAGEMENT_REPORTS`), contains no staff names or medical details, and there is no anonymous JSON endpoint (`doPost` not implemented).
 - Gmail ingestion is read-only: `Gmail.Users.getProfile`, `Messages.list`, `Messages.get`. No send/forward/delete/archive/mark-read/label modification calls exist. OAuth scopes: `gmail.readonly`, `spreadsheets`, `userinfo.email`, `script.scriptapp`. No Drive-wide or Calendar scopes requested.
@@ -47,10 +49,10 @@ Two levels: `ADMIN` and `USER` (normal user). Legacy role values are converted b
 | Server-side input validation | Typed validation helpers; bounded filters, pagination (pageSize capped 50/100), date range limits (whiteboard 400 days, timeline 180, calendar/report bounded by limits), enum checks |
 | Output encoding | React escapes all rendered text; no `dangerouslySetInnerHTML`; HTML email converted to plain text server-side; source excerpts rendered as text |
 | Spreadsheet formula injection | `sanitizeForSheet_` prefixes text starting `= + - @ tab CR` with `'` on every write; CSV export prefixes such cells with `'` |
-| Cross-user cache leakage | Cache keyed by data revision stores only non-sensitive reference data (settings, units, leave types, calendar). Staff/leave records are never placed in cache. Tests verify secretariat full view then staff masked view returns no sensitive data |
+| Cross-user cache leakage | Cache keyed by data revision stores only reference data (settings, units, leave types, calendar). Staff/leave records are never placed in cache. Tests verify secretariat full view then staff view returns no restricted notes, and office display mode remains masked |
 | Safe errors | `apiResponse_` returns `{success:false,errorCode,message,requestId}`; stack traces/internal messages suppressed; requestId logged server-side for correlation |
 | Optimistic concurrency | Leave updates/cancellations require `expectedVersion`; mismatch → `CONFLICT_VERSION`; staff edit supports `expectedUpdatedAt` |
-| Unauthorised exports | Reports require `VIEW_MANAGEMENT_REPORTS`; CSV rows already privacy-filtered per actor; ICS summaries masked for non-sensitive roles; no server-side file writing |
+| Unauthorised exports | Reports require `VIEW_MANAGEMENT_REPORTS`; CSV rows exclude restricted notes/source refs for non-admin roles; ICS summaries exclude restricted notes/source refs; office display mode remains masked; no server-side file writing |
 | Gmail query injection | Queries constructed only server-side from Script Properties; client cannot pass arbitrary Gmail queries (`previewSync`/`backfill` accept dates/sample size only) |
 | Locks / overlapping jobs | `LockService.getScriptLock()` wraps writes and sync; contended sync returns `SYNC_IN_PROGRESS` |
 | Data retention | No automatic permanent deletion implemented; cancellations/aliases/holidays/accounts are soft-disabled; retention configuration pending approved UniSZA policy (documented limitation) |

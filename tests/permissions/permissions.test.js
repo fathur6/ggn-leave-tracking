@@ -234,7 +234,7 @@ test('Bootstrap navigation is filtered by role', () => {
   ['review', 'sync', 'settings', 'audit', 'cancelled'].forEach(k => assert.ok(secKeys.includes(k), 'admin should see ' + k));
 });
 
-test('Medical/sensitive leave is privacy-filtered on whiteboard, calendar and timeline for general roles', () => {
+test('Sensitive leave categories are shown consistently to all authorised viewers; restricted notes stay private', () => {
   const env = createScenario();
   const today = env.call('localTodayIso_');
   env.as('secretariat@unisza.edu.my');
@@ -245,45 +245,48 @@ test('Medical/sensitive leave is privacy-filtered on whiteboard, calendar and ti
   });
   assert.equal(created.success, true, created.message);
 
-  // Staff general view must be masked
+  // Normal user sees the same category label/colour as admin, but never restricted notes or references
   env.as('staff@unisza.edu.my');
+  const staffBoot = env.call('getBootstrapData');
+  assert.ok(staffBoot.data.permissions.includes('VIEW_SENSITIVE_CATEGORIES'));
+  assert.ok(!staffBoot.data.permissions.includes('VIEW_RESTRICTED_NOTES'));
+  assert.ok(!staffBoot.data.permissions.includes('VIEW_SOURCE_EMAIL_REF'));
   const staffWb = env.call('getWhiteboardData', {});
   assert.equal(staffWb.success, true);
   const staffJson = JSON.stringify(staffWb.data);
   assert.ok(!staffJson.includes('SENSITIVE-MEDICAL-NOTE-XYZ'));
   assert.ok(!staffJson.includes('MC-REF-999'));
-  assert.ok(!staffJson.includes('Medical Leave'));
-  assert.ok(!staffJson.includes('"ML"'));
   const row = staffWb.data.rows.find(r => r.staffId === env.staff.staff4.staffId);
   assert.equal(row.cells.medical.length, 1);
-  assert.equal(row.cells.medical[0].masked, true);
-  assert.equal(row.cells.medical[0].leaveTypeCode, 'UNAVAILABLE');
-  assert.equal(row.cells.medical[0].labelEn, 'Unavailable');
-  assert.equal(row.cells.medical[0].labelMy, 'Tidak Tersedia');
+  assert.equal(row.cells.medical[0].masked, false);
+  assert.equal(row.cells.medical[0].leaveTypeCode, 'ML');
+  assert.equal(row.cells.medical[0].labelEn, 'Medical Leave');
+  assert.equal(row.cells.medical[0].labelMy, 'Cuti Sakit');
 
-  // Management is also privacy-filtered for sensitive categories
+  // Management sees the same category label
   env.as('manager@unisza.edu.my');
   const mgrWb = env.call('getWhiteboardData', {});
   const mgrJson = JSON.stringify(mgrWb.data);
   assert.ok(!mgrJson.includes('SENSITIVE-MEDICAL-NOTE-XYZ'));
-  assert.ok(!mgrJson.includes('Medical Leave'));
+  assert.ok(mgrJson.includes('Medical Leave'));
 
-  // Calendar and timeline for staff are masked too
+  // Calendar and timeline for normal user show the real category like admin
   env.as('staff@unisza.edu.my');
   const cal = env.call('getCalendarEvents', { anchorDate: today });
   const calJson = JSON.stringify(cal.data);
-  assert.ok(!calJson.includes('Medical Leave'));
+  assert.ok(calJson.includes('Medical Leave'));
   assert.ok(!calJson.includes('SENSITIVE-MEDICAL-NOTE-XYZ'));
   const ev = cal.data.events.find(e => e.leaveId === created.data.leaveId);
-  assert.equal(ev.masked, true);
-  assert.equal(ev.labelEn, 'Unavailable');
+  assert.equal(ev.masked, false);
+  assert.equal(ev.labelEn, 'Medical Leave');
+  assert.equal(ev.labelMy, 'Cuti Sakit');
   const tl = env.call('getTimelineData', { anchorDate: today });
-  assert.ok(!JSON.stringify(tl.data).includes('Medical Leave'));
+  assert.ok(JSON.stringify(tl.data).includes('Medical Leave'));
   const seg = tl.data.rows.find(r => r.staffId === env.staff.staff4.staffId).segments.find(s => s.leaveId === created.data.leaveId);
-  assert.equal(seg.masked, true);
-  assert.equal(seg.leaveTypeCode, 'UNAVAILABLE');
+  assert.equal(seg.masked, false);
+  assert.equal(seg.leaveTypeCode, 'ML');
 
-  // Secretariat (authorised) sees the category and restricted note only in record details
+  // Secretariat sees the category and restricted note only in record details
   env.as('secretariat@unisza.edu.my');
   const secWb = env.call('getWhiteboardData', {});
   const secRow = secWb.data.rows.find(r => r.staffId === env.staff.staff4.staffId);
@@ -293,13 +296,14 @@ test('Medical/sensitive leave is privacy-filtered on whiteboard, calendar and ti
   assert.equal(details.success, true);
   assert.equal(details.data.record.restrictedNote, 'SENSITIVE-MEDICAL-NOTE-XYZ');
 
-  // Office display mode must mask sensitive categories even when opened by secretariat
+  // Office display mode must still mask sensitive categories even when opened by secretariat
   const displayWb = env.call('getWhiteboardData', { displayMode: true });
   const displayJson = JSON.stringify(displayWb.data);
   assert.ok(!displayJson.includes('Medical Leave'));
   assert.ok(!displayJson.includes('SENSITIVE-MEDICAL-NOTE-XYZ'));
   const dRow = displayWb.data.rows.find(r => r.staffId === env.staff.staff4.staffId);
   assert.equal(dRow.cells.medical[0].masked, true);
+  assert.equal(dRow.cells.medical[0].labelMy, 'Tidak Tersedia');
 });
 
 test('Normal user can view other staff leave records read-only; edit and cancel actions are disabled', () => {
@@ -381,12 +385,15 @@ test('Cross-user cache safety: cached reference data never leaks staff/movement 
   // Secretariat loads full whiteboard (and settings/reference caches)
   const sec = env.call('getWhiteboardData', {});
   assert.ok(JSON.stringify(sec.data).includes('"ML"') || JSON.stringify(sec.data).includes('Medical Leave'));
-  // Staff loads whiteboard afterwards — must not receive cached sensitive data
+  // Staff loads whiteboard afterwards — category label is uniform, but cached restricted note never leaks
   env.as('staff@unisza.edu.my');
   const staff = env.call('getWhiteboardData', {});
   assert.ok(!JSON.stringify(staff.data).includes('CACHE-SECRET-NOTE'));
-  assert.ok(!JSON.stringify(staff.data).includes('Medical Leave'));
-  assert.ok(!JSON.stringify(staff.data).includes('"ML"'));
+  assert.ok(JSON.stringify(staff.data).includes('Medical Leave'));
+  // Office display mode after admin view must remain masked (no sensitive cache leak)
+  const display = env.call('getWhiteboardData', { displayMode: true });
+  assert.ok(!JSON.stringify(display.data).includes('Medical Leave'));
+  assert.ok(!JSON.stringify(display.data).includes('CACHE-SECRET-NOTE'));
 });
 
 test('Report and ICS exports respect role permissions and privacy', () => {
@@ -399,30 +406,30 @@ test('Report and ICS exports respect role permissions and privacy', () => {
   });
   assert.equal(created.success, true);
 
-  // Normal user can generate reports but sensitive category and note remain masked.
+  // Normal user report shows the category label consistently with admin, but never restricted notes.
   env.as('staff@unisza.edu.my');
   const userReport = env.call('generateReport', { reportType: 'monthly_staff_movement_summary' });
   assert.equal(userReport.success, true, userReport.message);
   const userReportText = JSON.stringify(userReport.data);
-  assert.ok(!userReportText.includes('Medical Leave'));
+  assert.ok(userReportText.includes('Medical Leave'));
   assert.ok(!userReportText.includes('SECRET-REPORT-NOTE'));
 
-  // Management report masks sensitive category and note
+  // Management report also shows the category label and hides restricted notes
   env.as('manager@unisza.edu.my');
   const mgrReport = env.call('generateReport', { reportType: 'monthly_staff_movement_summary', month: today.slice(0, 7) });
   assert.equal(mgrReport.success, true);
   const mgrText = JSON.stringify(mgrReport.data);
-  assert.ok(!mgrText.includes('Medical Leave'));
+  assert.ok(mgrText.includes('Medical Leave'));
   assert.ok(!mgrText.includes('SECRET-REPORT-NOTE'));
 
-  // Normal user ICS export masks sensitive event summary
+  // Normal user ICS export shows the category summary consistently with admin
   env.as('staff@unisza.edu.my');
   const ics = env.call('exportCalendarICS', { anchorDate: today });
   assert.equal(ics.success, true);
   assert.ok(ics.data.content.includes('BEGIN:VEVENT'));
-  assert.ok(!ics.data.content.includes('Medical Leave'));
+  assert.ok(ics.data.content.includes('Medical Leave'));
   assert.ok(!ics.data.content.includes('SECRET-REPORT-NOTE'));
-  assert.ok(ics.data.content.includes('Unavailable'));
+  assert.ok(!ics.data.content.includes('Unavailable'));
 
   // Admin sees full category in report
   env.as('secretariat@unisza.edu.my');

@@ -21,7 +21,7 @@ The embed calls `doGet` and `canAccessCalendarEmbed_` on every request:
 1. The browser must have an active Google Workspace session in the allowed domain (`@unisza.edu.my`).
 2. The signed-in email must have an active entry in GGN Leave Tracking `Users_Roles` with a role that has `VIEW_CALENDAR` — both `ADMIN` and `USER` (Normal User) roles have it.
 3. Active PPS Staff Directory entries with a valid `@unisza.edu.my` email are auto-provisioned as linked `USER` accounts. Users who exist in the other GGN module but not in GGN Leave Tracking `Users_Roles` will receive Access Denied until they are added (or their active staff record is provisioned).
-4. Sensitive categories are masked as `Unavailable / Tidak Tersedia` for normal users; the embedded calendar never exposes restricted notes, source email references, or management controls.
+4. Category labels (including medical/sensitive categories) are shown consistently to both `ADMIN` and `USER`; the embedded calendar never exposes restricted notes, source email references, or management controls. Office Display Mode remains masked.
 5. The `CALENDAR_EMBED` `doGet` route sets `XFrameOptionsMode.ALLOWALL` so other GGN modules can frame it. This is scoped only to the read-only calendar embed route; the main application route keeps `DEFAULT`. Authentication and authorisation remain mandatory.
 
 If the parent GGN module has a different user allowlist, maintain the intersection/alignment deliberately: the parent module can only display the calendar to its authorised users, and the calendar still independently enforces GGN Leave Tracking `Users_Roles`.
@@ -133,7 +133,7 @@ Requirements:
 ## 6. Verification checklist in the target module
 
 - [ ] Open the parent module as an active `ADMIN` user: calendar appears, month navigation works, legend is visible inside the calendar card, no add/edit controls exist.
-- [ ] Open as an active normal `USER`: same calendar visible, sensitive categories masked as `Tidak Tersedia / Unavailable`.
+- [ ] Open as an active normal `USER`: same calendar visible, same category labels as `ADMIN`, legend includes all active leave types.
 - [ ] Open in an unauthorised account: the embed shows Access Denied and no calendar data.
 - [ ] Change month and verify height message keeps legend fully visible.
 - [ ] Verify the production URL/ID exists only in private configuration, not in git-tracked files.

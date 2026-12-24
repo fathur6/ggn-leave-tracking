@@ -249,3 +249,13 @@ Per request, automatic Gmail synchronisation was switched from the previous edit
 - Added CSS marquee animation (duplicated item + `translateX(-50%)` loop, pause on hover) with overflow detection so only chips whose full text exceeds the chip width scroll; short text stays static. Respects `prefers-reduced-motion`.
 - Verified live against deployed version 27 in the Admin browser profile: main app month calendar and embedded calendar both render full names; long chips (e.g. `SITI HAZANA AZURA · Cuti Rehat`, `MUHAMMAD HAMIZAN · Cuti Rehat`) detected as overflow and duplicated for seamless marquee; legend still visible in embed.
 - Automated tests 94/94 passed (assertions added for full names/marquee), secret scan passed.
+
+
+## 25. Uniform leave-category view for normal users — 2026-12-24
+
+- Request: Admin saw `ATIQ QUSYERI · Cuti Sakit` on the calendar while Normal User saw `ATIQ QUSYERI · Tidak Tersedia`; make the view uniform like Admin for normal users.
+- Granted `VIEW_SENSITIVE_CATEGORIES` to the `USER` role in `Config.gs`, so both ADMIN and USER see the same category label, colour and column for medical/emergency/other leave across dashboard, whiteboard, timeline, calendar, leave records, reports and ICS.
+- Restricted administrative notes (`VIEW_RESTRICTED_NOTES`) and source email references (`VIEW_SOURCE_EMAIL_REF`) remain ADMIN-only; all write/admin actions remain forbidden for USER.
+- Office Display Mode (`displayMode=true`) continues to mask sensitive categories as `Unavailable / Tidak Tersedia` even for admins.
+- Calendar embed legend now includes all active leave types (previously excluded sensitive/hidden types) so the legend matches visible chips for all users.
+- Updated automated tests for the new uniform-category model (still asserting restricted notes never leak and display mode stays masked); 94/94 passing, secret scan passing. Docs updated (`SECURITY.md`, `USER_GUIDE.md`, `SECRETARIAT_GUIDE.md`, `ARCHITECTURE.md`, `CALENDAR_EMBED_INTEGRATION.md`). Deployed version 28.

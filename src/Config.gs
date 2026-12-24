@@ -84,7 +84,11 @@ const ROLE_PERMISSIONS_ = {
     PERMISSIONS_.VIEW_STAFF_DIRECTORY,
     PERMISSIONS_.VIEW_OWN_RECORDS,
     PERMISSIONS_.VIEW_MANAGEMENT_REPORTS,
-    PERMISSIONS_.VIEW_PENDING_SUMMARY
+    PERMISSIONS_.VIEW_PENDING_SUMMARY,
+    // Category labels (including medical/emergency/other) are shown
+    // consistently to all authorised viewers. Restricted notes, source email
+    // references and all write/admin actions remain admin-only.
+    PERMISSIONS_.VIEW_SENSITIVE_CATEGORIES
   ]
 };
 

@@ -538,7 +538,7 @@
           var items = [];
           var types = state.leaveTypes || [];
           types.forEach(function (lt) {
-            if (!lt || lt.active === false || lt.is_sensitive || lt.visible_to_general === false) return;
+            if (!lt || lt.active === false) return;
             var label = lt.code === 'UNKNOWN' ? t.unknownLeave : (lang === 'my' ? lt.name_my : lt.name_en);
             if (!label) return;
             items.push({ label: label, colour: lt.colour_token || 'slate' });

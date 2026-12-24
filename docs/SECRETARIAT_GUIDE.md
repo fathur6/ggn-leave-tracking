@@ -31,7 +31,7 @@ No routine confirmation is needed for standard unambiguous notifications, includ
 | Source `Gmail notification` | Automatically ingested. |
 | Source `Manual entry` / `Physical whiteboard migration` / etc. | Entered by authorised user or imported. |
 
-Sensitive categories (Medical Leave, Emergency Leave, Other Leave) are shown as **Unavailable / Tidak Tersedia** to normal users and always in Office Display Mode. As Admin you can see the actual category and restricted notes in record details.
+All authorised users see the same category labels (Medical Leave, Emergency Leave, Other Leave) as Admin. Office Display Mode still masks sensitive categories as **Unavailable / Tidak Tersedia**. Restricted notes and source references remain Admin-only in record details.
 
 ## 3. Cancel leave (primary workflow)
 
