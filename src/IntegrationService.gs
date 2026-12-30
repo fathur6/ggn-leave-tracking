@@ -45,3 +45,38 @@ function getIntegrationSummary() {
     };
   });
 }
+
+/** Export only the screened monthly email view to a separate private workbook. */
+function publishTaskMailCalendar_(ss) {
+  const targetId = clean_(PropertiesService.getScriptProperties().getProperty('TASK_MAIL_CALENDAR_SPREADSHEET_ID'));
+  if (!targetId) return;
+  if (targetId === ss.getId()) throw new Error('The task email workbook must be separate from the leave database.');
+  const target = SpreadsheetApp.openById(targetId).getSheetByName('TaskMailCalendar');
+  if (!target) throw new Error('Missing TaskMailCalendar sheet.');
+
+  const ctx = loadDashboardContext_(ss, null, { displayMode: true });
+  const month = ctx.today.slice(0, 7);
+  const range = parseMonthKey_(month);
+  ctx.rangeFrom = range.start;
+  ctx.rangeTo = range.end;
+  const memberEmails = ctx.activeStaff.map(function (staff) { return clean_(staff.email).toLowerCase(); });
+  const seen = new Set();
+  const viewerEmails = readTable_(ss, 'Users_Roles').filter(function (row) {
+    const email = clean_(row.email).toLowerCase();
+    if (!email || seen.has(email)) return false;
+    seen.add(email); // Match the first-row rule in getActor_.
+    const permissions = ROLE_PERMISSIONS_[normaliseStoredRole_(row.role)] || [];
+    return isInAllowedDomain_(email) && isTruthy_(row.active) && permissions.indexOf(PERMISSIONS_.VIEW_CALENDAR) !== -1;
+  }).map(function (row) { return clean_(row.email).toLowerCase(); });
+  const events = buildCalendarEventList_(ctx, null, { statusFilter: 'ALL' })
+    .filter(function (event) { return event.confirmed; })
+    .map(function (event) {
+      return { name: event.staffDisplayName, label: event.labelMy, colour: event.colourToken, dates: event.dates };
+    });
+  const snapshot = JSON.stringify({
+    version: 1, generatedAt: nowIso_(), month: month,
+    memberEmails: memberEmails, viewerEmails: viewerEmails, events: events
+  });
+  if (snapshot.length > 49000) throw new Error('Task email calendar snapshot exceeds the workbook cell limit.');
+  target.getRange('A1').setValue(snapshot);
+}

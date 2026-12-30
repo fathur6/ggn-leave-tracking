@@ -433,7 +433,13 @@ function runScheduledSync() {
   }
   try {
     return withSyncLock_(function () {
-      return executeSyncRun_(effective || active || 'scheduled-trigger', { executionType: 'SCHEDULED' });
+      const result = executeSyncRun_(effective || active || 'scheduled-trigger', { executionType: 'SCHEDULED' });
+      try {
+        publishTaskMailCalendar_(ss);
+      } catch (error) {
+        console.error('Task email calendar export failed: ' + error.message);
+      }
+      return result;
     }, 500);
   } catch (error) {
     if (error && error.code === 'SYNC_IN_PROGRESS') {
