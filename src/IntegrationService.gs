@@ -46,7 +46,7 @@ function getIntegrationSummary() {
   });
 }
 
-/** Export only the screened monthly email view to a separate private workbook. */
+/** Export only the screened rolling 14-day email view to a separate private workbook. */
 function publishTaskMailCalendar_(ss) {
   const targetId = clean_(PropertiesService.getScriptProperties().getProperty('TASK_MAIL_CALENDAR_SPREADSHEET_ID'));
   if (!targetId) return;
@@ -55,10 +55,10 @@ function publishTaskMailCalendar_(ss) {
   if (!target) throw new Error('Missing TaskMailCalendar sheet.');
 
   const ctx = loadDashboardContext_(ss, null, { displayMode: true });
-  const month = ctx.today.slice(0, 7);
-  const range = parseMonthKey_(month);
-  ctx.rangeFrom = range.start;
-  ctx.rangeTo = range.end;
+  const windowStart = ctx.today;
+  const windowEnd = addDaysIso_(windowStart, 13);
+  ctx.rangeFrom = windowStart;
+  ctx.rangeTo = windowEnd;
   const memberEmails = ctx.activeStaff.map(function (staff) { return clean_(staff.email).toLowerCase(); });
   const seen = new Set();
   const viewerEmails = readTable_(ss, 'Users_Roles').filter(function (row) {
@@ -74,7 +74,8 @@ function publishTaskMailCalendar_(ss) {
       return { name: event.staffDisplayName, label: event.labelMy, colour: event.colourToken, dates: event.dates };
     });
   const snapshot = JSON.stringify({
-    version: 1, generatedAt: nowIso_(), month: month,
+    version: 2, generatedAt: nowIso_(),
+    windowStart: windowStart, windowEnd: windowEnd,
     memberEmails: memberEmails, viewerEmails: viewerEmails, events: events
   });
   if (snapshot.length > 49000) throw new Error('Task email calendar snapshot exceeds the workbook cell limit.');
